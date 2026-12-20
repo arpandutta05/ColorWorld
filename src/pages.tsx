@@ -179,6 +179,14 @@ export function Products() {
       0,
       2 * (l + w) * h - 21 * d - 12 * n + (ceiling ? l * w : 0),
     );
+  const error =
+    !l || !w || !h
+      ? "Enter positive room dimensions."
+      : ![d, n, k].every(Number.isInteger) || !k
+        ? "Use whole numbers for doors, windows and coats. Enter at least one paint coat."
+        : 21 * d + 12 * n > 2 * (l + w) * h
+          ? "Door and window area exceeds the wall area. Check the dimensions and counts."
+          : "";
   const summary =
     "Paintable area " +
     area.toFixed(1) +
@@ -240,17 +248,19 @@ export function Products() {
             "Doors",
             "Windows",
             "Paint coats",
-            "Paint ft²/L per coat",
-            "Primer ft²/L per coat",
-            "Optional ₹/L paint",
+            "1 litre of paint covers (sq ft)",
+            "1 litre of primer covers (sq ft)",
+            "Paint price per litre (₹, optional)",
           ].map((x, i) => (
             <label key={x}>
               {x}
               <input
                 className="block w-full"
                 type="number"
+                placeholder={i === 6 || i === 7 ? "e.g. 100" : undefined}
                 value={v[i] || ""}
-                min="0"
+                min={i === 5 ? 1 : 0}
+                step={i >= 3 && i <= 5 ? 1 : "any"}
                 onChange={(e) =>
                   V(
                     v.map((a, j) =>
@@ -266,22 +276,33 @@ export function Products() {
           <input type="checkbox" onChange={() => C(!ceiling)} /> Include ceiling
         </label>
         <p>
-          Estimate assumes 21 ft² per door, 12 ft² per window and one primer
-          coat. Enter product coverage to see litres. Surface conditions affect
-          usage.
+          Check the tin for single-coat coverage. If 1 litre covers 100 square
+          feet, enter <strong>100</strong>. We count the coats for you.
         </p>
-        <b>{summary}</b>
-        <button
-          onClick={() =>
-            download(
-              "data:text/plain;charset=utf-8," +
-                encodeURIComponent("Estimate · " + summary),
-              "estimate.txt",
-            )
-          }
-        >
-          Download estimate
-        </button>
+        <details>
+          <summary>How we calculate</summary>
+          <p>
+            We subtract 21 sq ft per door and 12 sq ft per window. We multiply
+            the remaining area by the number of paint coats, then divide by
+            the area one litre covers. Primer uses one coat.
+          </p>
+        </details>
+        <div className="estimate-actions">
+          <b aria-live="polite">{error || summary}</b>
+          <button
+            disabled={!!error}
+            className="disabled:opacity-50"
+            onClick={() =>
+              download(
+                "data:text/plain;charset=utf-8," +
+                  encodeURIComponent("Estimate · " + summary),
+                "estimate.txt",
+              )
+            }
+          >
+            Download estimate
+          </button>
+        </div>
       </article>
     </>
   );
