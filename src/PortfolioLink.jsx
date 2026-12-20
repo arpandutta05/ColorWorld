@@ -2,7 +2,7 @@ import React from "react";
 
 export default function PortfolioLink({ compact = false, label = "Portfolio" }) {
   return (
-    <a className="portfolio" href="https://arpandutta.me" target="_blank"
+    <a className={compact ? "portfolio floating-ad" : "portfolio"} href="https://arpandutta.me" target="_blank"
       rel="noopener noreferrer" aria-label={`AD · Arpan Dutta ${label} ↗`}>
       <span className="monogram">AD</span>
       {!compact && "Arpan Dutta"}

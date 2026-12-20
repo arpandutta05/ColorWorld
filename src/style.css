@@ -518,20 +518,36 @@ summary {
 .report {
   display: none;
 }
-header .portfolio-label {
-  top: 100%;
-  bottom: auto;
-  left: auto;
-  right: 0;
-  border-radius: 10px 0 10px 10px;
+.floating-ad {
+  position: fixed;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  left: calc(18px + env(safe-area-inset-left));
+  z-index: 4;
+  border-radius: 50%;
+  box-shadow: 0 4px 18px #0003;
 }
-header .monogram { background: var(--accent); }
-header .portfolio:is(:hover, :focus-visible) .monogram { background: var(--ink); }
+.floating-ad .monogram {
+  width: 48px;
+  line-height: 48px;
+  background: var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--paper);
+}
+.floating-ad .portfolio-label {
+  left: 100%;
+  bottom: auto;
+  border-radius: 0 12px 12px 0;
+  padding: 10px 14px;
+  font-size: 14px;
+  background: var(--ink);
+}
+.floating-ad:is(:hover, :focus-visible) .monogram { background: var(--ink); }
+@media print { .floating-ad { display: none; } }
 .guide { max-width: 72ch; line-height: 1.7; }
 .guide ol { list-style: decimal; padding-inline-start: 1.5em; }
 .guide li { margin-bottom: 1em; }
 @media (hover: none) {
-  header .portfolio-label { display: none; }
+  .floating-ad .portfolio-label { display: none; }
 }
 @media (max-width: 450px) {
   header .brand { white-space: normal; line-height: 1.05; font-size: 16px; }
