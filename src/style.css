@@ -509,17 +509,34 @@ summary {
 .report {
   display: none;
 }
+@media screen {
+  :root {
+    --ad-left: calc(18px + env(safe-area-inset-left));
+    --ad-size: 48px;
+    --ad-gap: 20px;
+  }
+  main.wrap, footer .wrap {
+    padding-left: max(0px, calc(var(--ad-left) + var(--ad-size) + var(--ad-gap) - 4.5vw));
+  }
+}
+@media screen and (max-width: 800px) {
+  :root {
+    --ad-left: calc(8px + env(safe-area-inset-left));
+    --ad-size: 36px;
+    --ad-gap: 14px;
+  }
+}
 .floating-ad {
   position: fixed;
   bottom: calc(18px + env(safe-area-inset-bottom));
-  left: calc(18px + env(safe-area-inset-left));
+  left: var(--ad-left);
   z-index: 4;
   border-radius: 50%;
   box-shadow: 0 4px 18px #0003;
 }
 .floating-ad .monogram {
-  width: 48px;
-  height: 48px;
+  width: var(--ad-size);
+  height: var(--ad-size);
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--paper);
 }

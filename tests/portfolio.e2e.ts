@@ -1,5 +1,19 @@
 import { test, expect } from "@playwright/test";
 
+test("floating logo clears catalogue text at every width", async ({ page }) => {
+  await page.goto("/catalogue");
+  const note = page.getByText("Uncoded shades", { exact: false });
+  for (const width of [320, 390, 768, 1024, 1500]) {
+    await page.setViewportSize({ width, height: 720 });
+    await note.evaluate(el => el.scrollIntoView({ block: "end" }));
+    const gap = await note.evaluate(el =>
+      el.getBoundingClientRect().left - document.querySelector(".floating-ad")!.getBoundingClientRect().right
+    );
+    expect(gap).toBeGreaterThanOrEqual(width <= 800 ? 13 : 19);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
 test("AD reveals the portfolio on hover and keyboard focus", async ({ page }) => {
   await page.goto("/");
   await page.setViewportSize({ width: 1500, height: 850 });
