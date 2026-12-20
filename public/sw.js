@@ -1,0 +1,1 @@
+self.onfetch=e=>{let r=e.request;if(r.method==='GET'&&new URL(r.url).origin===location.origin)e.respondWith(caches.open('dutta1').then(async c=>{try{let a=await fetch(r);if(a.ok)await c.put(r,a.clone());return a}catch{return await c.match(r)||await c.match('/')}}))}
