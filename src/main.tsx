@@ -240,8 +240,9 @@ function App() {
           · Proprietor: Achinta Dutta
           <br />
           Designed & Developed by{" "}
-          <PortfolioLink label={guide.portfolio} />{" "}
-          · <a href="https://github.com/arpandutta05">GitHub</a>
+          <a href="https://arpandutta.vercel.app" target="_blank" rel="noopener noreferrer">
+            Arpan Dutta
+          </a>
         </div>
       </footer>
       {toast && <output>{toast}</output>}

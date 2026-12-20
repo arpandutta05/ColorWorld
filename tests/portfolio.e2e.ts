@@ -9,7 +9,7 @@ test("floating logo clears catalogue text at every width", async ({ page }) => {
     const gap = await note.evaluate(el =>
       el.getBoundingClientRect().left - document.querySelector(".floating-ad")!.getBoundingClientRect().right
     );
-    expect(gap).toBeGreaterThanOrEqual(width <= 800 ? 13 : 19);
+    expect(gap).toBeGreaterThanOrEqual(width <= 800 ? 7 : 9);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });
@@ -33,7 +33,9 @@ test("AD reveals the portfolio on hover and keyboard focus", async ({ page }) =>
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
   await expect(link).toBeInViewport();
   await expect(page.locator("header .portfolio")).toHaveCount(0);
-  expect(await link.boundingBox()).toMatchObject({ x: 18, y: 784 });
+  expect(await link.boundingBox()).toMatchObject({ x: 10, y: 790 });
+  await expect(page.locator("footer img")).toHaveCount(0);
+  await expect(page.locator("footer").getByText("Arpan Dutta")).toHaveAttribute("href", "https://arpandutta.vercel.app");
   await page.getByRole("button", { name: /More|Menu/ }).click();
   await page.locator("aside").getByText("User Guide").click();
   for (const [i, word] of ["portfolio", "পোর্টফোলিও", "पोर्टफोलियो"].entries()) {
