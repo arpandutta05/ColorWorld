@@ -348,6 +348,59 @@ footer {
 footer a {
   color: var(--ink);
 }
+.portfolio {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  position: relative;
+  gap: 7px;
+  font-weight: 600;
+}
+.monogram {
+  border-radius: 50%;
+  width: 32px;
+  line-height: 32px;
+  text-align: center;
+  background: var(--ink);
+  color: var(--bg);
+}
+.portfolio-label {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  padding: 3px 12px;
+  border-radius: 10px 10px 10px 0;
+  background: var(--accent);
+  color: var(--bg);
+  white-space: nowrap;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(5px);
+}
+.portfolio:is(:hover, :focus-visible) .portfolio-label {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+}
+.portfolio:is(:hover, :focus-visible) .monogram {
+  background: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .portfolio-label {
+    transition: opacity 160ms, transform 160ms, visibility 160ms;
+  }
+}
+@media (hover: none) {
+  .portfolio-label {
+    position: static;
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    background: transparent;
+    color: var(--accent);
+    padding: 0;
+  }
+}
 .veil {
   position: fixed;
   inset: 0;

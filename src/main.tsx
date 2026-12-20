@@ -1,5 +1,6 @@
 ﻿import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import PortfolioLink from "./PortfolioLink.jsx";
 import { BrowserRouter, Link, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -199,13 +200,7 @@ function App() {
           · Proprietor: Achinta Dutta
           <br />
           Designed & Developed by{" "}
-          <a
-            href="https://arpandutta.me"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Arpan Dutta
-          </a>{" "}
+          <PortfolioLink />{" "}
           · <a href="https://github.com/arpandutta05">GitHub</a>
         </div>
       </footer>

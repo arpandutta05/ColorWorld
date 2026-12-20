@@ -5,6 +5,7 @@
   "scripts": {
     "test": "vitest run",
     "dev": "vite",
+    "preview:java": "java Preview.java",
     "build": "tsc --noEmit && vite build",
     "lint": "eslint src",
     "e2e": "playwright test",
