@@ -5,9 +5,10 @@ test("AD reveals the portfolio on hover and keyboard focus", async ({ page }) =>
   await page.setViewportSize({ width: 1500, height: 850 });
   const link = page.locator(".floating-ad");
   const label = link.getByText("Portfolio");
-  await expect(link).toHaveAttribute("href", "https://arpandutta.me");
+  await expect(link).toHaveAttribute("href", "https://arpandutta.vercel.app");
   await expect(label).toBeHidden();
-  await link.getByText("AD", { exact: true }).hover();
+  await expect(link.getByAltText("AD")).toHaveJSProperty("complete", true);
+  await link.hover();
   await expect(label).toBeVisible();
   await page.mouse.move(0, 0);
   await expect(label).toBeHidden();
@@ -32,9 +33,9 @@ test("AD stays accessible on narrow touch screens", async ({ browser }) => {
   await page.goto("/user-guide");
   await expect(page.locator(".floating-ad")).toBeInViewport();
   await expect(page.getByLabel("Menu", { exact: true })).toBeInViewport({ ratio: 1 });
-  await page.context().route("https://arpandutta.me/**", route => route.fulfill({ body: "Portfolio" }));
+  await page.context().route("https://arpandutta.vercel.app/**", route => route.fulfill({ body: "Portfolio" }));
   const popup = page.waitForEvent("popup");
   await page.locator(".floating-ad").tap();
-  await expect(await popup).toHaveURL("https://arpandutta.me/");
+  await expect(await popup).toHaveURL("https://arpandutta.vercel.app/");
   await page.context().close();
 });
