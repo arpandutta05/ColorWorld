@@ -250,6 +250,7 @@ export const paths = [
   "privacy",
   "terms",
   "trademark",
+  "user-guide",
 ];
 export const labels = [
   "Home|Colour Catalogue|Colour Visualizer|Colour Combinations|Paint Products|My Projects|About Us|Contact Us|Privacy Policy|Terms of Use|Trademark Disclaimer|Try Colour Visualizer|Imagine Your Walls.|Discover Your Colours.|Featured shades|Explore shades|Search shades|Upload photo|Capture photo|Save project",

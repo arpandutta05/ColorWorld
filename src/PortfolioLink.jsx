@@ -1,12 +1,12 @@
 import React from "react";
 
-export default function PortfolioLink() {
+export default function PortfolioLink({ compact = false, label = "Portfolio" }) {
   return (
     <a className="portfolio" href="https://arpandutta.me" target="_blank"
-      rel="noopener noreferrer" aria-label="AD · Arpan Dutta portfolio (opens in a new tab)">
+      rel="noopener noreferrer" aria-label={`AD · Arpan Dutta ${label} ↗`}>
       <span className="monogram">AD</span>
-      Arpan Dutta
-      <span className="portfolio-label">Portfolio ↗</span>
+      {!compact && "Arpan Dutta"}
+      <span className="portfolio-label">{compact && "Arpan Dutta · "}{label} ↗</span>
     </a>
   );
 }

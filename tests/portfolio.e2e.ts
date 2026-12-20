@@ -2,7 +2,8 @@ import { test, expect } from "@playwright/test";
 
 test("AD reveals the portfolio on hover and keyboard focus", async ({ page }) => {
   await page.goto("/");
-  const link = page.getByRole("link", { name: /Arpan Dutta portfolio/ });
+  await page.setViewportSize({ width: 1500, height: 850 });
+  const link = page.locator("header .portfolio");
   const label = link.getByText("Portfolio");
   await expect(link).toHaveAttribute("href", "https://arpandutta.me");
   await expect(label).toBeHidden();
@@ -10,7 +11,28 @@ test("AD reveals the portfolio on hover and keyboard focus", async ({ page }) =>
   await expect(label).toBeVisible();
   await page.mouse.move(0, 0);
   await expect(label).toBeHidden();
-  await page.locator("footer").getByText("GitHub").focus();
-  await page.keyboard.press("Shift+Tab");
+  await page.getByLabel("Theme").focus();
+  await page.keyboard.press("Tab");
   await expect(label).toBeVisible();
+  await page.mouse.wheel(0, 700);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  await expect(link).toBeInViewport();
+  await page.getByRole("button", { name: /More|Menu/ }).click();
+  await page.locator("aside").getByText("User Guide").click();
+  for (const [i, word] of ["portfolio", "পোর্টফোলিও", "पोर्टफोलियो"].entries()) {
+    await page.getByLabel("Language").selectOption(String(i));
+    await expect(page.locator(".guide li").last()).toContainText(word);
+  }
+});
+
+test("AD stays accessible on narrow touch screens", async ({ browser }) => {
+  const page = await browser.newPage({ hasTouch: true, viewport: { width: 320, height: 640 } });
+  await page.goto("/user-guide");
+  await expect(page.locator("header .portfolio")).toBeInViewport();
+  await expect(page.getByLabel("Menu", { exact: true })).toBeInViewport({ ratio: 1 });
+  await page.context().route("https://arpandutta.me/**", route => route.fulfill({ body: "Portfolio" }));
+  const popup = page.waitForEvent("popup");
+  await page.locator("header .portfolio").tap();
+  await expect(await popup).toHaveURL("https://arpandutta.me/");
+  await page.context().close();
 });

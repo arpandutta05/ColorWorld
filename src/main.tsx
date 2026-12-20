@@ -99,29 +99,62 @@ function Home() {
     </>
   );
 }
+const guides = [
+  {
+    title: "User Guide", more: "More", portfolio: "Portfolio",
+    steps: [
+      "Choose a shade in Colour Catalogue or explore Colour Combinations.",
+      "Open Colour Visualizer and upload or take a photo. Select a shade and tap the wall to preview it.",
+      "Save your work and reopen it from My Projects on the same device and browser.",
+      "To open Arpan Dutta’s portfolio, hover over AD beside the theme button in the top bar or focus it with Tab. Click AD or press Enter to open it in a new tab. On a phone, tap AD once.",
+    ],
+  },
+  {
+    title: "ব্যবহার নির্দেশিকা", more: "আরও", portfolio: "পোর্টফোলিও",
+    steps: [
+      "রঙের তালিকা থেকে একটি রং বেছে নিন অথবা রঙের সমন্বয় দেখুন।",
+      "‘রং দেখুন’ খুলে একটি ছবি আপলোড করুন বা ছবি তুলুন। রং বেছে নিয়ে ছবির দেয়ালে ট্যাপ করে দেখুন কেমন লাগবে।",
+      "কাজটি সংরক্ষণ করুন। পরে একই ডিভাইস ও ব্রাউজারে ‘আমার প্রকল্প’ থেকে আবার খুলুন।",
+      "অর্পণ দত্তের পোর্টফোলিও দেখতে উপরের বারে থিম বোতামের পাশে AD-এর ওপর মাউস রাখুন বা Tab চেপে AD নির্বাচন করুন। নতুন ট্যাবে খুলতে AD-তে ক্লিক করুন বা Enter চাপুন। ফোনে AD-তে একবার ট্যাপ করুন।",
+    ],
+  },
+  {
+    title: "उपयोगकर्ता मार्गदर्शिका", more: "और देखें", portfolio: "पोर्टफोलियो",
+    steps: [
+      "रंग सूची से कोई रंग चुनें या रंग संयोजन देखें।",
+      "‘रंग देखें’ खोलकर फ़ोटो अपलोड करें या नई फ़ोटो लें। रंग चुनें और फ़ोटो में दीवार पर टैप करके देखें कि रंग कैसा लगेगा।",
+      "अपना काम सहेजें। बाद में उसी डिवाइस और ब्राउज़र में ‘मेरे प्रोजेक्ट’ से इसे फिर खोलें।",
+      "अर्पण दत्ता का पोर्टफोलियो देखने के लिए ऊपर की पट्टी में थीम बटन के पास AD पर माउस ले जाएँ या Tab दबाकर AD चुनें। नए टैब में खोलने के लिए AD पर क्लिक करें या Enter दबाएँ। फ़ोन पर AD को एक बार टैप करें।",
+    ],
+  },
+];
+
 function App() {
   const loc = useLocation(),
     page = Math.max(0, paths.indexOf(loc.pathname.slice(1))),
     t = useWords(),
     { lang, toast } = useStore(),
+    guide = guides[lang],
+    guideIndex = paths.indexOf("user-guide"),
+    title = page === guideIndex ? guide.title : t[page],
     [menu, M] = useState(false),
     [dark, D] = useState(localStorage.dark === "true");
   useEffect(() => {
-    document.title = t[page] + " | Dutta Colour World";
+    document.title = title + " | Dutta Colour World";
     document
       .querySelector('meta[property="og:title"]')
       ?.setAttribute("content", document.title);
     document.documentElement.lang = ["en", "bn", "hi"][lang];
     window.scrollTo(0, 0);
     M(false);
-  }, [page, t, lang]);
+  }, [page, title, lang]);
   useEffect(() => {
     document.body.classList.toggle("dark", dark);
     localStorage.dark = dark;
   }, [dark]);
   const link = (i: number) => (
     <Link className={page === i ? "active" : ""} key={i} to={"/" + paths[i]}>
-      {t[i]}
+      {i === guideIndex ? guide.title : t[i]}
     </Link>
   );
   return (
@@ -135,7 +168,7 @@ function App() {
           <nav>
             {[0, 1, 3, 4, 5].map(link)}
             <button onClick={() => M(!menu)}>
-              More <ChevronDown />
+              {guide.more} <ChevronDown />
             </button>
           </nav>
           <div className="controls">
@@ -159,6 +192,7 @@ function App() {
             <button aria-label="Theme" onClick={() => D(!dark)}>
               {dark ? <Sun /> : <Moon />}
             </button>
+            <PortfolioLink compact label={guide.portfolio} />
             <Link className="primary" to="/visualizer">
               <PaintRoller />
               {t[11]}
@@ -173,6 +207,7 @@ function App() {
               animate={{ opacity: 1, y: 0 }}
               onClick={() => M(false)}
             >
+              {link(guideIndex)}
               {paths.slice(0, 8).map((_, i) => link(i))}
             </motion.aside>
           )}
@@ -180,8 +215,13 @@ function App() {
       </header>
       <main className="wrap">
         <Suspense fallback={<div className="animate-pulse">Loading…</div>}>
-          {page !== 0 && <h1>{t[page]}</h1>}
-          {[
+          {page !== 0 && <h1>{title}</h1>}
+          {page === guideIndex ? (
+            <article className="guide">
+              <ol>{guide.steps.map(step => <li key={step}>{step}</li>)}</ol>
+              <PortfolioLink label={guide.portfolio} />
+            </article>
+          ) : [
             <Home />,
             <Catalogue />,
             <Editor />,
@@ -200,7 +240,7 @@ function App() {
           · Proprietor: Achinta Dutta
           <br />
           Designed & Developed by{" "}
-          <PortfolioLink />{" "}
+          <PortfolioLink label={guide.portfolio} />{" "}
           · <a href="https://github.com/arpandutta05">GitHub</a>
         </div>
       </footer>
