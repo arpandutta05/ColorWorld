@@ -3,6 +3,7 @@ import { Heart, Copy, ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
   shades,
+  matches,
   light,
   rgb,
   type Shade,
@@ -19,9 +20,11 @@ export function useApply() {
 }
 export function Catalogue({
   choose,
+  selected,
   featured = false,
 }: {
   choose?: (s: Shade) => void;
+  selected?: Shade;
   featured?: boolean;
 }) {
   const t = useWords(),
@@ -37,9 +40,7 @@ export function Catalogue({
   const recent: string[] = JSON.parse(localStorage.recent || "[]");
   const list = shades.filter(
     (s) =>
-      (s.shadeName + " " + s.shadeCode)
-        .toLowerCase()
-        .includes(q.toLowerCase()) &&
+      matches(s, q) &&
       (!family || s.family === family) &&
       (!filter ||
         filter === "Light first" ||
@@ -49,24 +50,45 @@ export function Catalogue({
             ? recent.includes(key(s))
             : rgb(s.hex)[0] > rgb(s.hex)[2] === (filter === "Warm"))),
   );
-  if (filter === "Light first") list.sort((a, b) => light(b) - light(a));
+  if (
+    filter === "Light first" ||
+    ((family || q.trim()) &&
+      list.length &&
+      list.every((s) => s.family === list[0].family))
+  )
+    list.sort((a, b) => light(b) - light(a));
+  const reset = () => {
+    F("");
+    Q("");
+    B("");
+    P(0);
+  };
   return (
     <div className={choose ? "compact" : ""}>
       {!featured && (
         <div className="row" onChange={() => P(0)}>
           <input
+            type="search"
             aria-label={t[16]}
             placeholder={t[16]}
             value={q}
             onChange={(e) => Q(e.target.value)}
           />
-          <select aria-label="Family" onChange={(e) => F(e.target.value)}>
+          <select
+            aria-label="Family"
+            value={family}
+            onChange={(e) => F(e.target.value)}
+          >
             <option value="">All families</option>
             {[...new Set(shades.map((s) => s.family))].map((x) => (
               <option key={x}>{x}</option>
             ))}
           </select>
-          <select aria-label="Filter" onChange={(e) => B(e.target.value)}>
+          <select
+            aria-label="Filter"
+            value={filter}
+            onChange={(e) => B(e.target.value)}
+          >
             <option value="">All shades</option>
             {["Light first", "Warm", "Cool", "Favourites", "Recent"].map(
               (x) => (
@@ -75,6 +97,40 @@ export function Catalogue({
             )}
           </select>
         </div>
+      )}
+      {!featured && (
+        <>
+          <div className="family-strip">
+            {[...new Set(shades.map((s) => s.family))].map((f) => (
+              <button
+                key={f}
+                aria-pressed={family === f}
+                onClick={() => {
+                  reset();
+                  F(f === family ? "" : f);
+                }}
+              >
+                <i
+                  style={{
+                    background: shades.find((s) => s.family === f)?.hex,
+                  }}
+                />
+                {f}
+              </button>
+            ))}
+          </div>
+          <div className="row">
+            <small role="status">
+              {list.length} shades
+              {list.length && list.every((s) => s.family === list[0].family)
+                ? " · " + list[0].family
+                : ""}
+            </small>
+            {(q || family || filter) && (
+              <button onClick={reset}>Clear filters</button>
+            )}
+          </div>
+        </>
       )}
       {compare.length > 0 && (
         <div className="row">
@@ -94,6 +150,9 @@ export function Catalogue({
           <div className="card" key={key(s)}>
             <button
               className="chip"
+              aria-pressed={
+                choose ? !!selected && key(selected) === key(s) : undefined
+              }
               onClick={() => {
                 localStorage.recent = JSON.stringify(
                   [key(s), ...recent.filter((k) => k !== key(s))].slice(0, 24),

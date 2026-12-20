@@ -1,4 +1,28 @@
 import { test, expect } from "@playwright/test";
+test("family searches and persistent wall highlights", async ({ page }) => {
+  for (const path of ["/catalogue", "/visualizer"]) {
+    await page.goto(path);
+    const search = page.getByPlaceholder("Search shades");
+    for (const q of ["green", "Red", "blue"]) {
+      await search.fill(q);
+      await expect(page.locator(".chip")).toHaveCount(20);
+    }
+  }
+  await page.locator(".chip").first().click();
+  await expect(page.locator(".chip[aria-pressed=true]")).toHaveCount(1);
+  const mask = page.getByRole("button", { name: "Show mask" });
+  const sample = () =>
+    page
+      .locator("canvas")
+      .evaluate((c) =>
+        Array.from(c.getContext("2d")!.getImageData(480, 260, 1, 1).data),
+      );
+  const normal = await sample();
+  await mask.click();
+  await expect.poll(sample).not.toEqual(normal);
+  await page.getByText("Painted", { exact: true }).click();
+  await expect.poll(sample).toEqual(normal);
+});
 test("home and mobile catalogue", async ({ page: p }) => {
   await p.goto("/");
   await expect(p.locator(".scene")).toBeVisible();

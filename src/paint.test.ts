@@ -1,6 +1,34 @@
 import { it, expect } from "vitest";
 import { flood, recolour } from "./paint";
 import { demo } from "./store";
+import { matches, shades } from "./store";
+it("finds every member of each family, including aliases", () => {
+  for (const family of new Set(shades.map((s) => s.family))) {
+    const expected = shades.filter((s) => s.family === family);
+    expect(
+      shades.filter((s) => matches(s, "  " + family.toUpperCase() + " ")),
+    ).toEqual(expected);
+  }
+  for (const q of [
+    "green",
+    "red",
+    "gray",
+    "violet",
+    "cream",
+    "off-white",
+    "সবুজ",
+    "लाल",
+  ])
+    expect(shades.filter((s) => matches(s, q))).toHaveLength(20);
+});
+it("follows soft shading and stops at a low-contrast edge", () => {
+  const values = Array.from({ length: 51 }, (_, i) => 100 + i);
+  values.push(130, 130, 130);
+  const pixels = new Uint8ClampedArray(values.flatMap((v) => [v, v, v, 255]));
+  const area = flood(pixels, values.length, 0, 0, 35);
+  expect(area[50]).toBe(255);
+  expect(area[51]).toBe(0);
+});
 it("stops at disconnected areas", () => {
   expect([
     ...flood(

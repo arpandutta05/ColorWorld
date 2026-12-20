@@ -22,28 +22,24 @@ export default function Editor() {
     [zoom, Z] = useState(1),
     [split, V] = useState(0),
     [saved, D] = useState<Project>(),
-    [outline, O] = useState(false),
+    [outline, O] = useState(true),
+    [tint, T] = useState(false),
+    [tolerance, U] = useState(35),
     [crop, K] = useState(false);
   const pinch = useRef(0),
     [report, R] = useState("");
   const stage = useRef<HTMLDivElement>(null),
     view = useRef<HTMLCanvasElement>(null),
-    timer = useRef(0),
     drag = useRef(false);
   const layers = history[step],
     index = sel[0],
     active = layers[index];
-  function flash() {
-    O(true);
-    clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => O(false), 1250);
-  }
   function change(next: Layer[]) {
     const h = [...history.slice(0, step + 1), next].slice(-40);
     H(h);
     S(h.length - 1);
     P([]);
-    flash();
+    O(true);
   }
   function edit(patch: Partial<Layer>) {
     change(layers.map((l, i) => (i === index ? { ...l, ...patch } : l)));
@@ -90,8 +86,9 @@ export default function Editor() {
     load(url).finally(() => URL.revokeObjectURL(url));
   }
   const painted = useMemo(
-    () => img && render(img, layers, settings, outline ? index : -1, split),
-    [img, layers, settings, index, outline, split],
+    () =>
+      img && render(img, layers, settings, outline ? index : -1, split, tint),
+    [img, layers, settings, index, outline, split, tint],
   );
   useEffect(() => {
     const c = view.current?.getContext("2d");
@@ -112,7 +109,12 @@ export default function Editor() {
   const photo = img;
   function finish(path: Point[]) {
     if (path.length) {
-      edit({ strokes: [...active.strokes, { mode, size, points: path }] });
+      edit({
+        strokes: [
+          ...active.strokes,
+          { mode, size: mode === "Tap" ? tolerance : size, points: path },
+        ],
+      });
       V(0);
     }
   }
@@ -224,7 +226,7 @@ export default function Editor() {
                   onClick={() => {
                     A([i]);
                     P([]);
-                    flash();
+                    O(true);
                   }}
                 >
                   <i style={{ background: l.shade?.hex }} />
@@ -269,6 +271,12 @@ export default function Editor() {
               Remove
             </button>
           </div>
+          <button
+            disabled={!active.strokes.length}
+            onClick={() => edit({ strokes: [] })}
+          >
+            Clear selection
+          </button>
           <h3>Mask tools</h3>
           <div className="row">
             {["Tap", "Polygon", "Freehand", "Brush", "Erase", "Pan"].map(
@@ -292,15 +300,34 @@ export default function Editor() {
             </button>
           )}
           <label>
-            {mode === "Tap" ? "Colour tolerance" : "Brush size"} {size}
+            {mode === "Tap" ? "Tap tolerance" : "Brush size"}{" "}
+            {mode === "Tap" ? tolerance : size}
             <input
               type="range"
               min="1"
               max="150"
-              value={size}
-              onChange={(e) => B(+e.target.value)}
+              value={mode === "Tap" ? tolerance : size}
+              onChange={(e) =>
+                mode === "Tap" ? U(+e.target.value) : B(+e.target.value)
+              }
             />
           </label>
+          {mode === "Tap" && active.strokes.at(-1)?.mode === "Tap" && (
+            <button
+              disabled={active.strokes.at(-1)?.size === tolerance}
+              onClick={() => {
+                const strokes = active.strokes.slice();
+                strokes[strokes.length - 1] = {
+                  ...strokes[strokes.length - 1],
+                  size: tolerance,
+                };
+                edit({ strokes });
+                V(0);
+              }}
+            >
+              Refine last tap
+            </button>
+          )}
           {(["grow", "soft"] as const).map((k) => (
             <label key={k}>
               {k === "grow" ? "Shrink / expand" : "Softness"}
@@ -323,9 +350,35 @@ export default function Editor() {
             upload(e.dataTransfer.files[0]);
           }}
         >
+          <div className="selection-bar">
+            <strong>
+              <i style={{ background: active.shade?.hex }} /> {active.name} ·{" "}
+              {active.shade?.shadeName || "No paint"}
+            </strong>
+            <button
+              aria-pressed={outline}
+              onClick={() => {
+                O(!outline);
+                T(false);
+                V(0);
+              }}
+            >
+              Outline
+            </button>
+            <button
+              aria-pressed={tint}
+              onClick={() => {
+                T(!tint);
+                O(true);
+                V(0);
+              }}
+            >
+              Show mask
+            </button>
+          </div>
           <p>
             {mode === "Tap"
-              ? "Tap a similar-colour area to extend the mask. Use Erase to protect objects."
+              ? "Tap inside the wall to add an area. Lower tolerance before tapping near edges."
               : mode === "Polygon"
                 ? "Tap corners, then close the polygon."
                 : mode === "Pan"
@@ -426,7 +479,15 @@ export default function Editor() {
             </button>
             <button onClick={() => V(1)}>Original</button>
             <button onClick={() => V(0.5)}>Split</button>
-            <button onClick={() => V(0)}>Painted</button>
+            <button
+              onClick={() => {
+                V(0);
+                T(false);
+                O(false);
+              }}
+            >
+              Painted
+            </button>
             <button
               aria-label="Fullscreen"
               onClick={() =>
@@ -551,11 +612,14 @@ export default function Editor() {
             </button>
           )}
           <Catalogue
-            choose={(shade) =>
+            selected={active.shade}
+            choose={(shade) => {
+              V(0);
+              T(false);
               change(
                 layers.map((l, i) => (sel.includes(i) ? { ...l, shade } : l)),
-              )
-            }
+              );
+            }}
           />
         </article>
       </div>
@@ -584,4 +648,3 @@ export default function Editor() {
     </>
   );
 }
-
