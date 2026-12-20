@@ -123,7 +123,11 @@ nav button,
   gap: 5px;
 }
 .language select {
-  width: 46px;
+  width: auto;
+  min-width: 4.75em;
+  min-height: 36px;
+  padding-inline: 5px;
+  cursor: pointer;
 }
 .primary,
 .on {
