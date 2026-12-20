@@ -40,6 +40,19 @@ it("stops at disconnected areas", () => {
     ),
   ]).toEqual([255, 0, 0]);
 });
+it("keeps a smooth patch of sunlight while excluding a sharp frame", () => {
+  const values = [
+    ...Array.from({ length: 26 }, (_, i) => 70 + 5 * i),
+    ...Array.from({ length: 26 }, (_, i) => 195 - i * 5),
+    105,
+  ];
+  const pixels = new Uint8ClampedArray(
+    values.flatMap((v) => [v, v, v - 20, 255]),
+  );
+  const mask = flood(pixels, values.length, 0, 0, 50);
+  expect(mask.slice(0, -1).every(Boolean)).toBe(true);
+  expect(mask.at(-1)).toBe(0);
+});
 it("keeps wall, ceiling and excluded furniture independent", () => {
   const a = new Uint8ClampedArray(12).fill(100),
     b = a.slice(),

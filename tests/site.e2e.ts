@@ -1,4 +1,41 @@
 import { test, expect } from "@playwright/test";
+test("one tap on uploaded wall respects lamp, curtain and sofa", async ({
+  page,
+}) => {
+  await page.goto("/visualizer");
+  await page.locator("input[type=file]").setInputFiles("public/room.png");
+  const c = page.locator('canvas[width="1440"]');
+  await c.waitFor();
+  const read = () =>
+    c.evaluate((el) => {
+      const ctx = (el as HTMLCanvasElement).getContext("2d")!;
+      return [
+        [0.22, 0.32],
+        [0.26, 0.31],
+        [0.12, 0.2],
+        [0.5, 0.1],
+        [0.4, 0.56],
+        [0.7, 0.69],
+        [0.6, 0.35],
+      ].map(([x, y]) =>
+        Array.from(
+          ctx.getImageData(x * ctx.canvas.width, y * ctx.canvas.height, 1, 1)
+            .data,
+        ),
+      );
+    });
+  await page.getByPlaceholder("Search shades").fill("Navy");
+  await page.locator(".chip").nth(1).click();
+  const original = await read();
+  const box = (await c.boundingBox())!;
+  await c.click({ position: { x: box.width * 0.22, y: box.height * 0.32 } });
+  await expect
+    .poll(async () =>
+      (await read()).slice(0, 2).every(([r, , b]) => b > r + 20),
+    )
+    .toBe(true);
+  expect((await read()).slice(2)).toEqual(original.slice(2));
+});
 test("family searches and persistent wall highlights", async ({ page }) => {
   for (const path of ["/catalogue", "/visualizer"]) {
     await page.goto(path);
@@ -86,6 +123,47 @@ test("camera permission denied leaves upload available", async ({ page }) => {
   await page.goto("/visualizer");
   await page.getByText("Capture photo").click();
   await expect(page.getByText(/Camera unavailable/)).toBeVisible();
-  await page.getByText("Close", { exact: true }).click();
-  await expect(page.getByText("Upload photo")).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("blocked");
+  await page.getByText("Retry camera").click();
+  await page
+    .getByRole("dialog")
+    .locator("input[type=file]")
+    .setInputFiles("public/room.png");
+  await expect(page.locator("canvas")).toHaveAttribute("width", "1440");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+test("navy covers sunlit wall and preserves foreground", async ({ page }) => {
+  await page.goto("/visualizer");
+  await page.getByPlaceholder("Search shades").fill("Navy");
+  await page.locator(".chip").nth(1).click();
+  await expect(page.getByRole("button", { name: "Outline" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await expect(page.getByLabel("Softness")).toBeHidden();
+  const pixels = () =>
+    page.locator("canvas").evaluate((c) => {
+      const ctx = c.getContext("2d")!;
+      return [
+        [395, 310],
+        [1134, 433],
+        [1230, 483],
+        [520, 512],
+        [150, 240],
+        [750, 120],
+        [810, 300],
+        [1200, 570],
+        [1457, 550],
+        [700, 700],
+      ].map(([x, y]) => Array.from(ctx.getImageData(x, y, 1, 1).data));
+    });
+  await expect
+    .poll(async () =>
+      (await pixels()).slice(0, 4).every(([r, , b]) => b > r + 20),
+    )
+    .toBe(true);
+  const painted = await pixels();
+  await page.getByText("Original", { exact: true }).click();
+  await expect.poll(async () => (await pixels())[0][0]).not.toBe(painted[0][0]);
+  expect((await pixels()).slice(4)).toEqual(painted.slice(4));
 });

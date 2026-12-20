@@ -1,4 +1,5 @@
 import { rgb, type Shade } from "./store";
+import { sampleMask } from "./sample";
 export type Point = [number, number];
 export type Stroke = { mode: string; points: Point[]; size: number };
 export type Layer = {
@@ -9,7 +10,7 @@ export type Layer = {
   soft: number;
 };
 export function layer(name: string, shade?: Shade): Layer {
-  return { name, shade, strokes: [], grow: 0, soft: 0 };
+  return { name, shade, strokes: [], grow: 0, soft: 1 };
 }
 export function canvas(w: number, h: number) {
   const c = document.createElement("canvas");
@@ -34,19 +35,57 @@ export function flood(
   for (let p = 0; p < n; p++)
     lum[p] =
       0.299 * data[4 * p] + 0.587 * data[4 * p + 1] + 0.114 * data[4 * p + 2];
-  const edge = 4 + t * 0.28,
-    hue = 3 + t * 0.52;
+  const edge = 5 + t * 0.22,
+    hue = 3 + t * 0.29;
+  // Close tiny gaps in object contours before growing the main region.
+  // Restore fine boundary pixels afterwards, with bounded propagation.
+  const h = n / w,
+    barrier = new Uint8Array(n);
+  const radius = Math.min(4, Math.floor(Math.min(w, h) / 180));
+  let limit = n;
+  if (radius) {
+    for (let j = 1; j < h - 1; j++)
+      for (let i = 1; i < w - 1; i++) {
+        const p = j * w + i;
+        if (
+          Math.abs(lum[p - 1] - lum[p + 1]) < edge * 1.45 &&
+          Math.abs(lum[p - w] - lum[p + w]) < edge * 1.45
+        )
+          continue;
+        for (
+          let row = Math.max(0, j - radius);
+          row <= Math.min(h - 1, j + radius);
+          row++
+        ) {
+          barrier.fill(
+            1,
+            row * w + Math.max(0, i - radius),
+            row * w + Math.min(w, i + radius + 1),
+          );
+        }
+      }
+  }
   let head = 0,
     tail = 1;
   queue[0] = seed;
   mask[seed] = 255;
   function visit(p: number, q: number, d: number) {
-    if (mask[q]) return;
+    if (mask[q] || (limit === n && barrier[q])) return;
     const delta = lum[q] - lum[seed];
-    if (Math.abs(delta) > t * 1.85 || Math.abs(lum[q] - lum[p]) > edge) return;
+    // Smooth highlights can be much brighter than the seed. Keep the local
+    // edge limit tight while extending only the allowed illumination range.
+    if (Math.abs(delta) > t * 2.9 || Math.abs(lum[q] - lum[p]) > edge) return;
+    const lightScale = (lum[q] + 55) / (lum[seed] + 55);
     for (let i = 0; i < 3; i++) {
       if (
-        Math.abs(data[4 * q + i] - data[4 * seed + i] - delta) > hue ||
+        Math.min(
+          Math.abs(data[4 * q + i] - data[4 * seed + i] - delta),
+          Math.abs(
+            data[4 * q + i] -
+              lum[q] -
+              (data[4 * seed + i] - lum[seed]) * lightScale,
+          ),
+        ) > hue ||
         Math.abs(data[4 * q + i] - data[4 * p + i]) > edge * 1.5
       )
         return;
@@ -71,12 +110,55 @@ export function flood(
     mask[q] = 255;
     queue[tail++] = q;
   }
-  while (head < tail) {
-    const p = queue[head++];
-    if (p % w) visit(p, p - 1, -1);
-    if (p % w < w - 1) visit(p, p + 1, 1);
-    if (p >= w) visit(p, p - w, -w);
-    if (p < n - w) visit(p, p + w, w);
+  function spread() {
+    while (head < tail && head < limit) {
+      const p = queue[head++];
+      if (p % w) visit(p, p - 1, -1);
+      if (p % w < w - 1) visit(p, p + 1, 1);
+      if (p >= w) visit(p, p - w, -w);
+      if (p < n - w) visit(p, p + w, w);
+    }
+  }
+  spread();
+  if (radius) {
+    head = 0;
+    for (let pass = 0; pass < radius * 2 + 3 && head < tail; pass++) {
+      limit = tail;
+      spread();
+    }
+    // Recover small enclosed glints without crossing into connected objects.
+    barrier.fill(0);
+    const maxArea = Math.max(30, Math.round(n * 0.00085));
+    for (let start = 0; start < n; start++) {
+      if (mask[start] || barrier[start]) continue;
+      head = 0;
+      tail = 1;
+      queue[0] = start;
+      barrier[start] = 1;
+      let highlight = true;
+      while (head < tail) {
+        const p = queue[head++];
+        if (
+          p < w ||
+          p >= n - w ||
+          p % w === 0 ||
+          p % w === w - 1 ||
+          lum[p] < lum[seed] - 8
+        )
+          highlight = false;
+        if (p % w) enqueue(p - 1);
+        if (p % w < w - 1) enqueue(p + 1);
+        if (p >= w) enqueue(p - w);
+        if (p < n - w) enqueue(p + w);
+      }
+      if (highlight && tail <= maxArea)
+        for (let i = 0; i < tail; i++) mask[queue[i]] = 255;
+    }
+  }
+  function enqueue(p: number) {
+    if (mask[p] || barrier[p]) return;
+    barrier[p] = 1;
+    queue[tail++] = p;
   }
   return mask;
 }
@@ -133,28 +215,15 @@ function maskFor(img: HTMLImageElement, l: Layer, original: Uint8ClampedArray) {
   for (const { mode, points, size } of l.strokes) {
     m.globalCompositeOperation =
       mode === "Erase" ? "destination-out" : "source-over";
-    if (mode === "Tap" || mode === "Sample") {
-      const [x, y] = points[0],
-        a = mode === "Tap" ? flood(original, w, x, y, size) : null;
+    if (mode === "Sample") {
+      sampleMask(m, original);
+    } else if (mode === "Tap") {
+      const [x, y] = points[0];
       const patch = m.getImageData(0, 0, w, h);
+      if (patch.data[(y * w + x) * 4 + 3] >= 128) continue;
+      const a = flood(original, w, x, y, size);
       for (let p = 0; p < w * h; p++) {
-        const u = (p % w) / w,
-          v = Math.floor(p / w) / h,
-          i = p * 4,
-          r = original[i],
-          g = original[i + 1],
-          b = original[i + 2];
-        if (
-          a
-            ? a[p]
-            : u > 0.173 &&
-              v < 0.52 &&
-              !(u > 0.362 && u < 0.655 && v > 0.19 && v < 0.47) &&
-              !(Math.hypot((u - 0.5) / 0.125, (v - 0.111) / 0.055) < 1) &&
-              Math.abs(r - g) < 21 &&
-              g - b > 6
-        )
-          patch.data[i + 3] = 255;
+        if (a[p]) patch.data[p * 4 + 3] = 255;
       }
       m.putImageData(patch, 0, 0);
     } else {

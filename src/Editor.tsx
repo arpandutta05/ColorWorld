@@ -15,16 +15,16 @@ export default function Editor() {
     [step, S] = useState(0),
     [sel, A] = useState([0]),
     [mode, M] = useState("Tap"),
-    [size, B] = useState(35),
+    [size, B] = useState(85),
     [settings, G] = useState(defaults),
     [camera, C] = useState(false),
     [points, P] = useState<Point[]>([]),
     [zoom, Z] = useState(1),
     [split, V] = useState(0),
     [saved, D] = useState<Project>(),
-    [outline, O] = useState(true),
+    [outline, O] = useState(false),
     [tint, T] = useState(false),
-    [tolerance, U] = useState(35),
+    [tolerance, U] = useState(50),
     [crop, K] = useState(false);
   const pinch = useRef(0),
     [report, R] = useState("");
@@ -39,7 +39,6 @@ export default function Editor() {
     H(h);
     S(h.length - 1);
     P([]);
-    O(true);
   }
   function edit(patch: Partial<Layer>) {
     change(layers.map((l, i) => (i === index ? { ...l, ...patch } : l)));
@@ -60,6 +59,9 @@ export default function Editor() {
       if (src === "/room.png")
         first.strokes.push({ mode: "Sample", points: [[0, 0]], size: 1 });
       I(a);
+      O(false);
+      T(false);
+      M("Tap");
       H([p?.layers || [first]]);
       S(0);
       A([0]);
@@ -195,6 +197,10 @@ export default function Editor() {
       </div>
       {camera && (
         <Camera
+          upload={(file) => {
+            C(false);
+            upload(file);
+          }}
           close={(s) => {
             C(false);
             if (s) load(s);
@@ -277,7 +283,7 @@ export default function Editor() {
           >
             Clear selection
           </button>
-          <h3>Mask tools</h3>
+          <h3>Wall selection</h3>
           <div className="row">
             {["Tap", "Polygon", "Freehand", "Brush", "Erase", "Pan"].map(
               (x) => (
@@ -299,47 +305,70 @@ export default function Editor() {
               Close polygon
             </button>
           )}
-          <label>
-            {mode === "Tap" ? "Tap tolerance" : "Brush size"}{" "}
-            {mode === "Tap" ? tolerance : size}
-            <input
-              type="range"
-              min="1"
-              max="150"
-              value={mode === "Tap" ? tolerance : size}
-              onChange={(e) =>
-                mode === "Tap" ? U(+e.target.value) : B(+e.target.value)
-              }
-            />
-          </label>
-          {mode === "Tap" && active.strokes.at(-1)?.mode === "Tap" && (
-            <button
-              disabled={active.strokes.at(-1)?.size === tolerance}
-              onClick={() => {
-                const strokes = active.strokes.slice();
-                strokes[strokes.length - 1] = {
-                  ...strokes[strokes.length - 1],
-                  size: tolerance,
-                };
-                edit({ strokes });
-                V(0);
-              }}
-            >
-              Refine last tap
-            </button>
-          )}
-          {(["grow", "soft"] as const).map((k) => (
-            <label key={k}>
-              {k === "grow" ? "Shrink / expand" : "Softness"}
+          {["Brush", "Erase"].includes(mode) && (
+            <label>
+              Brush size {size}
               <input
                 type="range"
-                min={k === "grow" ? -8 : 0}
-                max="8"
-                value={active[k]}
-                onChange={(e) => edit({ [k]: +e.target.value })}
+                min="1"
+                max="150"
+                value={size}
+                onChange={(e) => B(+e.target.value)}
               />
             </label>
-          ))}
+          )}
+          <details className="edge-options">
+            <summary>Fine-tune edges</summary>
+            {mode === "Tap" && (
+              <label>
+                Tap tolerance {tolerance}
+                <input
+                  type="range"
+                  min="1"
+                  max="150"
+                  value={tolerance}
+                  onChange={(e) => U(+e.target.value)}
+                />
+              </label>
+            )}
+            {mode === "Tap" && active.strokes.at(-1)?.mode === "Tap" && (
+              <button
+                disabled={active.strokes.at(-1)?.size === tolerance}
+                onClick={() => {
+                  const strokes = active.strokes.slice();
+                  strokes[strokes.length - 1] = {
+                    ...strokes[strokes.length - 1],
+                    size: tolerance,
+                  };
+                  edit({ strokes });
+                  V(0);
+                }}
+              >
+                Refine last tap
+              </button>
+            )}
+            {(["grow", "soft"] as const).map((k) => (
+              <label key={k}>
+                {k === "grow" ? "Shrink / expand" : "Softness"} {active[k]} px
+                <input
+                  type="range"
+                  min={k === "grow" ? -8 : 0}
+                  max="8"
+                  value={active[k]}
+                  onChange={(e) => edit({ [k]: +e.target.value })}
+                />
+              </label>
+            ))}
+            <button
+              onClick={() => {
+                U(50);
+                B(85);
+                edit({ grow: 0, soft: 1 });
+              }}
+            >
+              Restore defaults
+            </button>
+          </details>
         </article>
         <div
           className="workspace"
@@ -378,7 +407,9 @@ export default function Editor() {
           </div>
           <p>
             {mode === "Tap"
-              ? "Tap inside the wall to add an area. Lower tolerance before tapping near edges."
+              ? active.strokes[0]?.mode === "Sample"
+                ? "Wall selected. Choose a shade to preview it."
+                : "Tap inside a wall, then choose a shade. Use Show mask to check the edges."
               : mode === "Polygon"
                 ? "Tap corners, then close the polygon."
                 : mode === "Pan"
