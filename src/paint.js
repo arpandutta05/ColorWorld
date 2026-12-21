@@ -9,11 +9,12 @@ export function canvas(w, h) {
   c.height = h;
   return c.getContext("2d", { willReadFrequently: true });
 }
-export function flood(data, w, x, y, t) {
+export function flood(data, w, x, y, t, excluded) {
   const n = data.length / 4,
     mask = new Uint8Array(n),
     queue = new Int32Array(n),
     seed = y * w + x;
+  if (excluded?.[seed]) return mask;
   // Separate luminance from chroma. Allow gradual illumination changes
   // but stop at sharp local steps and wider antialiased boundaries.
   const lum = new Float32Array(n);
@@ -55,7 +56,7 @@ export function flood(data, w, x, y, t) {
   queue[0] = seed;
   mask[seed] = 255;
   function visit(p, q, d) {
-    if (mask[q] || (limit === n && barrier[q])) return;
+    if (excluded?.[q] || mask[q] || (limit === n && barrier[q])) return;
     const delta = lum[q] - lum[seed];
     // Smooth highlights can be much brighter than the seed. Keep the local
     // edge limit tight while extending only the allowed illumination range.
@@ -211,9 +212,18 @@ function maskFor(img, l, original) {
       const [x, y] = points[0];
       const patch = m.getImageData(0, 0, w, h);
       if (patch.data[(y * w + x) * 4 + 3] >= 128) continue;
-      const a = flood(original, w, x, y, size);
+      let excluded = blocked;
+      if (blocked === "sample") {
+        const wall = canvas(w, h);
+        sampleMask(wall, original);
+        const pixels = wall.getImageData(0, 0, w, h).data;
+        excluded = new Uint8Array(w * h);
+        for (let i = 0; i < excluded.length; i++)
+          excluded[i] = pixels[4 * i + 3] < 128 ? 1 : 0;
+      }
+      const a = flood(original, w, x, y, size, excluded);
       for (let p = 0; p < w * h; p++) {
-        if (a[p]) patch.data[p * 4 + 3] = 255;
+        if (a[p] && !excluded?.[p]) patch.data[p * 4 + 3] = 255;
       }
       m.putImageData(patch, 0, 0);
     } else {
@@ -257,11 +267,10 @@ function maskFor(img, l, original) {
   if (l.grow)
     for (let i = 3; i < mask.length; i += 4)
       mask[i] = (mask[i] - (l.grow > 0 ? 35 : 195)) * 5;
-  // Keep softened or expanded polygon edges off protected objects.
+  // Keep softened or expanded selection edges off protected objects.
   const guard = l.strokes[0]?.blocked;
   if (
     guard &&
-    l.strokes.some((s) => s.mode === "Polygon") &&
     l.strokes.every((s) => s.mode === "Erase" || s.blocked === guard)
   ) {
     if (guard === "sample") {

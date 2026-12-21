@@ -29,8 +29,8 @@ export const sections = [
     "Check the mask and protect objects",
     "visualizer",
     "Show mask highlights the active selection in cyan and dims everything else. Outline shows its boundary. If a sofa turns cyan, use Erase over the sofa. If a strip of wall stays dark, use Brush to include it. Choose Painted to check the result without guides.",
-    "Brush and Polygon share Protect foreground. On uploaded photos, wait for Protection ready. Detection runs in your browser and can miss fine objects. If it blocks part of the wall, turn it off temporarily and use a small brush. Check the mask again.",
-    "Zoom in and use Pan to move around the image. Under Fine-tune edges, use a negative Shrink / expand value to pull paint inward or a positive value to extend it. Softness blends the border. Clear paint keeps the selection. Clear selection removes the shape.",
+    "Protect foreground works with Tap, Polygon, Brush, Freehand, Pick wall and Pan. With Freehand, draw a loop around a wall and release to fill it. Use Add to selection to keep earlier areas. On uploaded photos, wait for Protection ready. Detection runs in your browser and can miss fine objects. If it blocks part of the wall, turn it off temporarily and use a small brush. Check the mask again.",
+    "Pick wall switches between existing walls without painting. Use Edit corners to reshape a polygon. Pan zooms in from 1×. Drag to move the photo or tap without dragging to pick a wall. Protected objects are skipped. Under Fine-tune edges, use a negative Shrink / expand value to pull paint inward or a positive value to extend it. Softness blends the border. Clear paint keeps the selection. Clear selection removes the shape.",
   ],
   [
     "Compare, save and export",

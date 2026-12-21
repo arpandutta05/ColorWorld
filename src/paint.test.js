@@ -87,3 +87,10 @@ it("untangles the fourth corner without changing tap order or flattening concave
   const inset = [tl, tr, br, [280, 150], bl];
   expect(polygonOutline(inset)).toEqual(inset);
 });
+
+it("stops tap selection at protected objects even on identical colours", () => {
+  const pixels = new Uint8ClampedArray(20).fill(180);
+  expect([
+    ...flood(pixels, 5, 0, 0, 50, new Uint8Array([0, 0, 1, 0, 0])),
+  ]).toEqual([255, 255, 0, 0, 0]);
+});

@@ -811,3 +811,9 @@ summary {
 .guide-topics p { margin-block:.85rem; }
 .guide-topics a { text-decoration:underline; text-underline-offset:4px; font-weight:700; }
 @media print { .guide-topics details::details-content {content-visibility:visible;} }
+
+.veil .camera-dialog { width: min(600px, calc(100vw - 30px)); max-height: 95dvh; }
+.camera-frame { width:fit-content; max-width:100%; margin:auto; overflow: hidden; touch-action: none; border-radius: 12px; }
+.camera-frame video, .camera-dialog img { display: block; margin: auto; max-height: 55dvh; max-width: 100%; }
+.camera-zoom { display: grid; grid-template-columns: auto minmax(50px, 1fr) auto; gap: 10px; align-items: center; margin: 10px 0; font-variant-numeric: tabular-nums; }
+.camera-zoom button { padding: 8px; }

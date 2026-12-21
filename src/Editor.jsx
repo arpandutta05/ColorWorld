@@ -53,7 +53,8 @@ export default function Editor() {
         !layers.some((l) => l.shade?.hex === s.hex),
     ) ??
     demo[1];
-  const smartTool = mode === "Brush" || mode === "Polygon";
+  const smartTool = mode !== "Erase";
+  const pan = useRef(null);
   const waiting = smartTool && protect && (!guard || guard === "failed");
   const blocked = smartTool && protect && !waiting ? guard : undefined;
   const displayed = newPolygon ? polygonShade : active?.shade;
@@ -187,7 +188,7 @@ export default function Editor() {
     c.beginPath();
     const outlinePoints = mode === "Polygon" ? polygonOutline(points) : points;
     outlinePoints.forEach(([x, y]) => c.lineTo(x, y));
-    if (mode === "Polygon") {
+    if (mode === "Polygon" || mode === "Freehand") {
       if (points.length >= 3) {
         c.closePath();
         const fill = (displayed?.hex ?? "#00efce") + "aa";
@@ -208,14 +209,15 @@ export default function Editor() {
       }
       c.lineWidth = 2 * scale;
       c.stroke();
-      points.forEach(([x, y], i) => {
-        c.beginPath();
-        c.arc(x, y, 6 * scale, 0, Math.PI * 2);
-        c.fillStyle = i === 0 ? "#00efce" : "white";
-        c.fill();
-        c.strokeStyle = "#143444";
-        c.stroke();
-      });
+      if (mode === "Polygon")
+        points.forEach(([x, y], i) => {
+          c.beginPath();
+          c.arc(x, y, 6 * scale, 0, Math.PI * 2);
+          c.fillStyle = i === 0 ? "#00efce" : "white";
+          c.fill();
+          c.strokeStyle = "#143444";
+          c.stroke();
+        });
     } else if (protectionMask) {
       const overlay = canvas(painted.width, painted.height);
       overlay.lineCap = "round";
@@ -248,7 +250,36 @@ export default function Editor() {
       </div>
     );
   const photo = img;
+  function protectedPoint([x, y]) {
+    return (
+      protectionMask &&
+      protectionMask.getContext("2d").getImageData(x, y, 1, 1).data[3] < 128
+    );
+  }
+  function pickWall(pt) {
+    if (waiting)
+      return notify(
+        guard ? "Protection unavailable" : "Detecting objects. Please wait.",
+      );
+    if (protectedPoint(pt))
+      return notify("Protected object. Tap the wall beside it.");
+    const hit = surfaceAt(photo, layers, pt);
+    if (hit < 0)
+      return notify("No wall here yet. Use Tap to select one first.");
+    A([hit]);
+    P([]);
+    setEditing(false);
+    setApplied(true);
+    setAdd(false);
+    V(0);
+    O(!tint);
+    notify(layers[hit].name + " selected. Choose a shade to recolour it.");
+  }
   function finish(path) {
+    if (mode === "Freehand" && path.length < 3)
+      return notify("Draw a loop around the wall.");
+    if (mode === "Tap" && protectedPoint(path[0]))
+      return notify("Protected object. Tap the wall beside it.");
     if (waiting)
       return notify(
         guard ? "Protection unavailable" : "Detecting objects. Please wait.",
@@ -290,7 +321,9 @@ export default function Editor() {
     if (path.length) {
       edit({
         strokes: [
-          ...(add || !["Tap", "Polygon"].includes(mode) ? active.strokes : []),
+          ...(add || !["Tap", "Polygon", "Freehand"].includes(mode)
+            ? active.strokes
+            : []),
           {
             mode,
             size: mode === "Tap" ? tolerance : size,
@@ -490,6 +523,17 @@ export default function Editor() {
                 onClick={() => {
                   P([]);
                   M(x);
+                  if (x === "Pan" && zoom === 1) {
+                    Z(1.5);
+                    requestAnimationFrame(() => {
+                      const box = view.current?.parentElement;
+                      if (box)
+                        box.scrollTo(
+                          (box.scrollWidth - box.clientWidth) / 2,
+                          (box.scrollHeight - box.clientHeight) / 2,
+                        );
+                    });
+                  }
                   V(0);
                   setEditing(false);
                   setApplied(false);
@@ -505,7 +549,7 @@ export default function Editor() {
               </button>
             ))}
           </div>
-          {["Tap", "Polygon"].includes(mode) && (
+          {["Tap", "Polygon", "Freehand"].includes(mode) && (
             <label>
               <input
                 type="checkbox"
@@ -642,7 +686,7 @@ export default function Editor() {
           </div>
           <p>
             {mode === "Pick wall"
-              ? "Tap a selected area to edit that wall."
+              ? "Tap a previously selected wall to switch to it. Choose a shade to recolour it. Use Tap for a new wall."
               : mode === "Tap"
                 ? active.strokes[0]?.mode === "Sample"
                   ? "Sample selected. Tap to replace it or use Polygon to trace the wall."
@@ -650,9 +694,24 @@ export default function Editor() {
                 : mode === "Polygon"
                   ? "Tap around the wall in order. Drag to adjust. Tap the green first point or Close polygon to apply."
                   : mode === "Pan"
-                    ? "Scroll or swipe to pan."
-                    : "Drag on the image to edit the selected surface."}
+                    ? "Drag to move the zoomed photo. Tap without dragging to pick an existing wall."
+                    : mode === "Freehand"
+                      ? "Draw around the wall and release to fill it. The ends connect automatically."
+                      : "Drag on the image to edit the selected surface."}
           </p>
+          {mode === "Pick wall" &&
+            active.strokes.length === 1 &&
+            active.strokes[0].mode === "Polygon" && (
+              <button
+                onClick={() => {
+                  M("Polygon");
+                  setEditing(true);
+                  P(active.strokes[0].points);
+                }}
+              >
+                Edit corners
+              </button>
+            )}
           {mode === "Polygon" && (
             <div className="row">
               <button
@@ -703,6 +762,7 @@ export default function Editor() {
                 } else P([]);
                 const [a, b] = Array.from(e.touches);
                 vertex.current = -1;
+                pan.current = null;
                 pinch.current =
                   Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) /
                   zoom;
@@ -736,38 +796,39 @@ export default function Editor() {
               height={img.height}
               style={{
                 width: zoom * 100 + "%",
-                touchAction: mode === "Pan" ? "auto" : "none",
+                touchAction: "none",
+                cursor:
+                  mode === "Pan"
+                    ? "grab"
+                    : mode === "Pick wall"
+                      ? "pointer"
+                      : "crosshair",
               }}
               onPointerDown={(e) => {
-                if (mode === "Pan" || !e.isPrimary) return;
-                if (
-                  mode === "Brush" &&
-                  protect &&
-                  (!guard || guard === "failed")
-                )
+                if (!e.isPrimary || e.button !== 0) return;
+                const pt = point(e);
+                if (mode === "Pick wall") return pickWall(pt);
+                e.currentTarget.setPointerCapture(e.pointerId);
+                if (mode === "Pan") {
+                  const box = e.currentTarget.parentElement;
+                  pan.current = {
+                    box,
+                    pt,
+                    x: e.clientX,
+                    y: e.clientY,
+                    left: box.scrollLeft,
+                    top: box.scrollTop,
+                    moved: false,
+                  };
+                  return;
+                }
+                if (waiting && mode !== "Polygon")
                   return notify(
                     guard
                       ? "Protection unavailable"
                       : "Detecting objects. Please wait.",
                   );
-                e.currentTarget.setPointerCapture(e.pointerId);
-                const pt = point(e);
-                if (mode === "Pick wall") {
-                  const hit = surfaceAt(photo, layers, pt);
-                  if (hit < 0)
-                    return notify("No wall selected here. Use Tap or Polygon.");
-                  A([hit]);
-                  setEditing(true);
-                  setApplied(true);
-                  setAdd(false);
-                  V(0);
-                  O(!tint);
-                  const strokes = layers[hit].strokes;
-                  if (strokes.length === 1 && strokes[0].mode === "Polygon") {
-                    M("Polygon");
-                    P(strokes[0].points);
-                  }
-                } else if (mode === "Tap") finish([pt]);
+                if (mode === "Tap") finish([pt]);
                 else if (mode === "Polygon") {
                   V(0);
                   const radius =
@@ -792,6 +853,15 @@ export default function Editor() {
                 }
               }}
               onPointerMove={(e) => {
+                if (!e.isPrimary) return;
+                const p = pan.current;
+                if (p) {
+                  const dx = e.clientX - p.x,
+                    dy = e.clientY - p.y;
+                  if (Math.hypot(dx, dy) > 4) p.moved = true;
+                  if (p.moved) p.box.scrollTo(p.left - dx, p.top - dy);
+                  return;
+                }
                 if (vertex.current >= 0 && e.isPrimary) {
                   const g = gesture.current;
                   if (g?.close) {
@@ -806,6 +876,7 @@ export default function Editor() {
               }}
               onPointerCancel={(e) => {
                 if (!e.isPrimary) return;
+                pan.current = null;
                 vertex.current = -1;
                 drag.current = false;
                 if (mode === "Polygon") {
@@ -815,6 +886,12 @@ export default function Editor() {
               }}
               onPointerUp={(e) => {
                 if (!e.isPrimary) return;
+                if (pan.current) {
+                  const p = pan.current;
+                  pan.current = null;
+                  if (!p.moved) pickWall(p.pt);
+                  return;
+                }
                 const g = gesture.current;
                 gesture.current = null;
                 if (g?.close && mode === "Polygon") finish(g.before);

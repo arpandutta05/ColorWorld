@@ -26,6 +26,9 @@ test("one tap on uploaded wall respects lamp, curtain and sofa", async ({
     });
   await page.getByPlaceholder("Search shades").fill("Navy");
   await page.locator(".chip").nth(1).click();
+  await expect(page.getByText("Protection ready")).toBeVisible({
+    timeout: 25000,
+  });
   const original = await read();
   const box = await c.boundingBox();
   await c.click({ position: { x: box.width * 0.22, y: box.height * 0.32 } });
@@ -191,6 +194,7 @@ test("pick and edit a second wall, then compare without mask overlays", async ({
   await button("Pick wall").click();
   await click(0.25, 0.25);
   await expect(page.locator(".selection-bar strong")).toContainText("Wall 2");
+  await button("Edit corners").click();
   await expect(button("Close polygon")).toBeEnabled();
   await button("Close polygon").click();
   await button("Show mask").click();
@@ -361,3 +365,122 @@ for (const upload of [false, true])
       await check();
     },
   );
+
+test("Freehand protects artwork and Pick wall and Pan select without painting", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1250, height: 1000 });
+  await page.goto("/visualizer");
+  const c = page.locator("canvas"),
+    viewport = page.locator(".viewport");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("+ Surface").click();
+  await button("Freehand").click();
+  await viewport.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const b = await c.boundingBox();
+  const move = (x, y) =>
+    page.mouse.move(b.x + x * b.width, b.y + y * b.height, { steps: 4 });
+  const read = () =>
+    c.evaluate((el) =>
+      [400, 740].map((x) =>
+        Array.from(el.getContext("2d").getImageData(x, 300, 1, 1).data),
+      ),
+    );
+  const before = await read();
+  await move(0.21, 0.15);
+  await page.mouse.down();
+  await move(0.61, 0.15);
+  await move(0.61, 0.45);
+  await move(0.21, 0.45);
+  await page.mouse.up();
+  await expect.poll(async () => (await read())[0]).not.toEqual(before[0]);
+  expect((await read())[1]).toEqual(before[1]);
+  await button("Wall 1").click();
+  await button("Pick wall").click();
+  const click = (x, y) =>
+    c.click({ position: { x: x * b.width, y: y * b.height } });
+  await click(0.48, 0.3);
+  await expect(page.locator("output")).toContainText("Protected object");
+  const bar = page.locator(".selection-bar strong");
+  await expect(bar).toContainText("Wall 1");
+  await click(0.26, 0.31);
+  await expect(bar).toContainText("Wall 2");
+  await click(0.26, 0.08);
+  await expect(bar).toContainText("Wall 1");
+  await button("Pan").click();
+  await expect(button("1.5×")).toBeVisible();
+  await viewport.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const left = () => viewport.evaluate((el) => el.scrollLeft);
+  const start = await left();
+  const v = await viewport.boundingBox();
+  await page.mouse.move(v.x + v.width / 2, v.y + 100);
+  await page.mouse.down();
+  await page.mouse.move(v.x + v.width / 2 - 70, v.y + 100, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(left).toBeGreaterThan(start + 50);
+  await expect(bar).toContainText("Wall 1");
+  await click(0.48 * 1.5, 0.3 * 1.5);
+  await expect(page.locator("output")).toContainText("Protected object");
+  await click(0.28 * 1.5, 0.31 * 1.5);
+  await expect(bar).toContainText("Wall 2");
+  await button("Painted").click();
+  expect((await read())[1]).toEqual(before[1]);
+});
+
+test("camera zoom crops the preview and keeps the framing in the editor", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const frame = document.createElement("canvas");
+      frame.width = 640;
+      frame.height = 480;
+      const ctx = frame.getContext("2d");
+      const draw = () => {
+        ctx.fillStyle = "red";
+        ctx.fillRect(0, 0, 640, 480);
+        ctx.fillStyle = "blue";
+        ctx.fillRect(160, 120, 320, 240);
+      };
+      draw();
+      const stream = frame.captureStream(10);
+      const id = setInterval(
+        () => (stream.active ? draw() : clearInterval(id)),
+        100,
+      );
+      return stream;
+    };
+  });
+  await page.goto("/visualizer");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Capture photo").click();
+  const slider = page.getByRole("slider", { name: /Zoom/ });
+  await expect(slider).toBeEnabled();
+  await slider.fill("2");
+  await button("Reset zoom").click();
+  await expect(slider).toHaveValue("1");
+  await slider.fill("2");
+  await expect(page.locator("video")).toHaveCSS(
+    "transform",
+    "matrix(2, 0, 0, 2, 0, 0)",
+  );
+  await button("Capture").click();
+  await expect(page.getByAltText("Captured")).toHaveJSProperty(
+    "naturalWidth",
+    320,
+  );
+  await button("Retake").click();
+  await expect(slider).toHaveValue("2");
+  await button("Capture").click();
+  await button("Use photo").click();
+  const canvas = page.locator('canvas[width="320"][height="240"]');
+  await expect(canvas).toBeVisible();
+  await expect
+    .poll(() =>
+      canvas.evaluate(
+        (el) => el.getContext("2d").getImageData(8, 8, 1, 1).data[2],
+      ),
+    )
+    .toBeGreaterThan(220);
+});
