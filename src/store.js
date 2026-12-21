@@ -1,12 +1,5 @@
-﻿import { create } from "zustand";
+import { create } from "zustand";
 import data from "./data.json";
-export type Shade = {
-  shadeName: string;
-  shadeCode: string;
-  family: string;
-  hex: string;
-  sourceUrl: string;
-};
 export const base = [
   "Olive Grove",
   "Clay Pot",
@@ -39,12 +32,12 @@ const families = [
   "Neutral",
   "Pastel",
 ];
-export const rgb = (h: string) =>
+export const rgb = (h) =>
   h
     .slice(1)
-    .match(/../g)!
+    .match(/../g)
     .map((x) => parseInt(x, 16));
-export const light = (s: Shade) =>
+export const light = (s) =>
   rgb(s.hex).reduce((a, b, i) => a + b * [0.299, 0.587, 0.114][i], 0);
 export const demo = [0, 0.38, -0.32, 0.65, -0.55].flatMap((t, j) =>
   "888e66 d68160 84aabd ebd7b6 dca3a0 a698bd efb748 b6443c f8f6ef 83543c 929598 272d32 b5aa99 f9cdb1"
@@ -181,8 +174,8 @@ const extras = groups.flatMap((row, i) =>
     }));
   }),
 );
-export const shades: Shade[] = [...data, ...demo, ...extras];
-const normalize = (s: string) =>
+export const shades = [...data, ...demo, ...extras];
+const normalize = (s) =>
   s
     .toLowerCase()
     .trim()
@@ -203,7 +196,7 @@ const aliases = [
   "neutrals",
   "pastels",
 ];
-export function matches(s: Shade, query: string) {
+export function matches(s, query) {
   const q = normalize(query),
     family = normalize(s.family);
   const i = families.findIndex((f) => normalize(f) === family);
@@ -220,13 +213,13 @@ export function matches(s: Shade, query: string) {
     );
 }
 export const useStore = create(() => ({
-  palette: [demo[0]] as Shade[],
+  palette: [demo[0]],
   project: "",
   lang: Number(globalThis.localStorage?.lang || 0),
   toast: "",
 }));
-let timer: number;
-export function notify(toast: string) {
+let timer;
+export function notify(toast) {
   useStore.setState({ toast });
   clearTimeout(timer);
   timer = window.setTimeout(() => useStore.setState({ toast: "" }), 2800);
@@ -251,6 +244,7 @@ export const paths = [
   "terms",
   "trademark",
   "user-guide",
+  "paint-calculator",
 ];
 export const labels = [
   "Home|Colour Catalogue|Colour Visualizer|Colour Combinations|Paint Products|My Projects|About Us|Contact Us|Privacy Policy|Terms of Use|Trademark Disclaimer|Try Colour Visualizer|Imagine Your Walls.|Discover Your Colours.|Featured shades|Explore shades|Search shades|Upload photo|Capture photo|Save project",

@@ -15,11 +15,7 @@ const wall = `M260 0 L770 0 V50 L759 54
  L494 504 Q492 498 485 502 L431 523 L341 508 Q331 506 338 518
  L359 562 Q314 546 266 585 L265 292 Z
  M557 196 H1006 V481 H557 Z`;
-
-export function sampleMask(
-  ctx: CanvasRenderingContext2D,
-  data: Uint8ClampedArray,
-) {
+export function sampleMask(ctx, data) {
   const { width: w, height: h } = ctx.canvas;
   ctx.save();
   ctx.scale(w / 1536, h / 1024);

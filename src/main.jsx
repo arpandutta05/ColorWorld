@@ -1,4 +1,8 @@
-﻿import { lazy, Suspense, useEffect, useState } from "react";
+import bengali from "./guide-bn";
+import hindi from "./guide-hi";
+import { sections } from "./guide";
+import { updateSearch } from "./search";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import PortfolioLink from "./PortfolioLink.jsx";
 import { BrowserRouter, Link, useLocation } from "react-router-dom";
@@ -17,7 +21,7 @@ import {
 import { paths, useWords, useStore, demo } from "./store";
 import { Catalogue, useApply } from "./Catalogue";
 import Projects from "./projects";
-import { Combos, Contact, Products, Info } from "./pages";
+import { Combos, Contact, Products, Calculator, Info } from "./pages";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/dm-serif-display/latin-400.css";
 import "./style.css";
@@ -101,7 +105,9 @@ function Home() {
 }
 const guides = [
   {
-    title: "User Guide", more: "More", portfolio: "Portfolio",
+    title: "User Guide",
+    more: "More",
+    portfolio: "Portfolio",
     steps: [
       "Choose a shade in Colour Catalogue or explore Colour Combinations.",
       "Open Colour Visualizer and upload or take a photo. Select a shade and tap the wall to preview it.",
@@ -110,7 +116,9 @@ const guides = [
     ],
   },
   {
-    title: "ব্যবহার নির্দেশিকা", more: "আরও", portfolio: "পোর্টফোলিও",
+    title: "ব্যবহার নির্দেশিকা",
+    more: "আরও",
+    portfolio: "পোর্টফোলিও",
     steps: [
       "রঙের তালিকা থেকে একটি রং বেছে নিন অথবা রঙের সমন্বয় দেখুন।",
       "‘রং দেখুন’ খুলে একটি ছবি আপলোড করুন বা ছবি তুলুন। রং বেছে নিয়ে ছবির দেয়ালে ট্যাপ করে দেখুন কেমন লাগবে।",
@@ -119,7 +127,9 @@ const guides = [
     ],
   },
   {
-    title: "उपयोगकर्ता मार्गदर्शिका", more: "और देखें", portfolio: "पोर्टफोलियो",
+    title: "उपयोगकर्ता मार्गदर्शिका",
+    more: "और देखें",
+    portfolio: "पोर्टफोलियो",
     steps: [
       "रंग सूची से कोई रंग चुनें या रंग संयोजन देखें।",
       "‘रंग देखें’ खोलकर फ़ोटो अपलोड करें या नई फ़ोटो लें। रंग चुनें और फ़ोटो में दीवार पर टैप करके देखें कि रंग कैसा लगेगा।",
@@ -128,33 +138,36 @@ const guides = [
     ],
   },
 ];
-
 function App() {
   const loc = useLocation(),
     page = Math.max(0, paths.indexOf(loc.pathname.slice(1))),
     t = useWords(),
     { lang, toast } = useStore(),
     guide = guides[lang],
+    translations = [null, bengali, hindi][lang],
     guideIndex = paths.indexOf("user-guide"),
-    title = page === guideIndex ? guide.title : t[page],
+    calculatorIndex = paths.indexOf("paint-calculator"),
+    titles = [
+      ...t.slice(0, guideIndex),
+      guide.title,
+      ["Paint Calculator", "রঙের ক্যালকুলেটর", "पेंट कैलकुलेटर"][lang],
+    ],
+    title = titles[page],
     [menu, M] = useState(false),
     [dark, D] = useState(localStorage.dark === "true");
   useEffect(() => {
-    document.title = title + " | Dutta Colour World";
-    document
-      .querySelector('meta[property="og:title"]')
-      ?.setAttribute("content", document.title);
+    updateSearch(loc.pathname.slice(1));
     document.documentElement.lang = ["en", "bn", "hi"][lang];
     window.scrollTo(0, 0);
     M(false);
-  }, [page, title, lang]);
+  }, [page, title, lang, loc.pathname]);
   useEffect(() => {
     document.body.classList.toggle("dark", dark);
     localStorage.dark = dark;
   }, [dark]);
-  const link = (i: number) => (
+  const link = (i) => (
     <Link className={page === i ? "active" : ""} key={i} to={"/" + paths[i]}>
-      {i === guideIndex ? guide.title : t[i]}
+      {titles[i]}
     </Link>
   );
   return (
@@ -167,7 +180,7 @@ function App() {
             Dutta Colour World
           </Link>
           <nav>
-            {[0, 1, 3, 4, 5].map(link)}
+            {[0, 1, 3, calculatorIndex, 5].map(link)}
             <button onClick={() => M(!menu)}>
               {guide.more} <ChevronDown />
             </button>
@@ -208,7 +221,7 @@ function App() {
               onClick={() => M(false)}
             >
               {link(guideIndex)}
-              {paths.slice(0, 8).map((_, i) => link(i))}
+              {[0, 1, 2, 3, calculatorIndex, 4, 5, 6, 7].map(link)}
             </motion.aside>
           )}
         </div>
@@ -216,21 +229,76 @@ function App() {
       <main className="wrap">
         <Suspense fallback={<div className="animate-pulse">Loading…</div>}>
           {page !== 0 && <h1>{title}</h1>}
-          {page === guideIndex ? (
+          {page === calculatorIndex ? (
+            <Calculator />
+          ) : page === guideIndex ? (
             <article className="guide">
-              <ol>{guide.steps.map(step => <li key={step}>{step}</li>)}</ol>
+              <ol>
+                {guide.steps.slice(0, -1).map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+              <div className="guide-topics">
+                <h2>
+                  {
+                    [
+                      "Step-by-step instructions",
+                      "ধাপে ধাপে নির্দেশনা",
+                      "चरण-दर-चरण निर्देश",
+                    ][lang]
+                  }
+                </h2>
+                <p>
+                  {
+                    [
+                      "Open a topic for instructions. Save your project before leaving the visualizer.",
+                      "নির্দেশনা পড়তে একটি বিষয় খুলুন। রং দেখার পাতা ছাড়ার আগে প্রকল্পটি সংরক্ষণ করুন।",
+                      "निर्देश पढ़ने के लिए कोई विषय खोलें। विज़ुअलाइज़र छोड़ने से पहले अपना प्रोजेक्ट सहेज लें।",
+                    ][lang]
+                  }
+                </p>
+                {sections.map(([title, path, ...text], i) => {
+                  const [heading, ...steps] = translations?.[i] ?? [
+                    title,
+                    ...text,
+                  ];
+                  const name = titles[paths.indexOf(path)];
+                  return (
+                    <details key={heading} open={i === 0}>
+                      <summary>{heading}</summary>
+                      {steps.map((step) => (
+                        <p key={step}>{step}</p>
+                      ))}
+                      <Link to={"/" + path}>
+                        {
+                          [
+                            "Open " + name,
+                            "‘" + name + "’ খুলুন",
+                            "‘" + name + "’ खोलें",
+                          ][lang]
+                        }
+                      </Link>
+                    </details>
+                  );
+                })}
+              </div>
+              <ul>
+                <li>{guide.steps.at(-1)}</li>
+              </ul>
               <PortfolioLink label={guide.portfolio} />
             </article>
-          ) : [
-            <Home />,
-            <Catalogue />,
-            <Editor />,
-            <Combos />,
-            <Products />,
-            <Projects />,
-            <Info page={6} />,
-            <Contact />,
-          ][page] || <Info page={page} />}
+          ) : (
+            [
+              <Home />,
+              <Catalogue />,
+              <Editor />,
+              <Combos />,
+              <Products />,
+              <Projects />,
+              <Info page={6} />,
+              <Contact />,
+            ][page] || <Info page={page} />
+          )}
         </Suspense>
       </main>
       <footer>
@@ -240,7 +308,11 @@ function App() {
           · Proprietor: Achinta Dutta
           <br />
           Designed & Developed by{" "}
-          <a href="https://arpandutta.vercel.app" target="_blank" rel="noopener noreferrer">
+          <a
+            href="https://arpandutta.vercel.app"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             Arpan Dutta
           </a>
         </div>
@@ -249,7 +321,7 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(
+createRoot(document.getElementById("root")).render(
   <BrowserRouter>
     <App />
   </BrowserRouter>,

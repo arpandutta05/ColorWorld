@@ -172,7 +172,50 @@ export function Contact() {
   );
 }
 export function Products() {
-  const [v, V] = useState([12, 10, 9, 1, 2, 2, 0, 0, 0]),
+  return (
+    <div className="grid3">
+      {[
+        "Interior walls · Silk Luxury Emulsion",
+        "Exterior walls · WeatherCoat",
+        "Ceiling paints",
+        "Primers",
+        "Wall putty",
+        "Enamel paints",
+        "Waterproofing",
+        "Wood coatings",
+        "Metal coatings",
+        "Textured finishes · Silk GlamArt",
+      ].map((x, i) => (
+        <a
+          key={x}
+          href={
+            "https://www.bergerpaints.com/" +
+            ([
+              "products/interior-wall-coatings",
+              "products/exterior-wall-coatings",
+              "",
+              "",
+              "",
+              "products/enamels",
+              "waterproofing",
+              "products/wood-finishes",
+              "",
+              "products/interior-wall-coatings",
+            ][i] || "product-finder")
+          }
+        >
+          <article>
+            {x} ↗<br />
+            <small>Check Berger Paints India</small>
+          </article>
+        </a>
+      ))}
+    </div>
+  );
+}
+export function Calculator() {
+  const defaults = [12, 10, 9, 1, 2, 2, 0, 0, 0];
+  const [v, V] = useState(defaults),
     [ceiling, C] = useState(false);
   const [l, w, h, d, n, k, c, p, cost] = v,
     area = Math.max(
@@ -200,45 +243,18 @@ export function Products() {
     (p ? " · Primer " + (area / p).toFixed(2) + " L" : "");
   return (
     <>
-      <div className="grid3">
-        {[
-          "Interior walls · Silk Luxury Emulsion",
-          "Exterior walls · WeatherCoat",
-          "Ceiling paints",
-          "Primers",
-          "Wall putty",
-          "Enamel paints",
-          "Waterproofing",
-          "Wood coatings",
-          "Metal coatings",
-          "Textured finishes · Silk GlamArt",
-        ].map((x, i) => (
-          <a
-            key={x}
-            href={
-              "https://www.bergerpaints.com/" +
-              ([
-                "products/interior-wall-coatings",
-                "products/exterior-wall-coatings",
-                "",
-                "",
-                "",
-                "products/enamels",
-                "waterproofing",
-                "products/wood-finishes",
-                "",
-                "products/interior-wall-coatings",
-              ][i] || "product-finder")
-            }
-          >
-            <article>
-              {x} ↗<br />
-              <small>Check Berger Paints India</small>
-            </article>
-          </a>
-        ))}
+      <div className="heading">
+        <h2>Room dimensions</h2>
+        <button
+          type="button"
+          onClick={() => {
+            V(defaults);
+            C(false);
+          }}
+        >
+          Reset calculator
+        </button>
       </div>
-      <h2>Paint calculator</h2>
       <article>
         <div className="grid3">
           {[
@@ -273,7 +289,12 @@ export function Products() {
           ))}
         </div>
         <label>
-          <input type="checkbox" onChange={() => C(!ceiling)} /> Include ceiling
+          <input
+            type="checkbox"
+            checked={ceiling}
+            onChange={() => C(!ceiling)}
+          />{" "}
+          Include ceiling
         </label>
         <p>
           Check the tin for single-coat coverage. If 1 litre covers 100 square
@@ -283,8 +304,8 @@ export function Products() {
           <summary>How we calculate</summary>
           <p>
             We subtract 21 sq ft per door and 12 sq ft per window. We multiply
-            the remaining area by the number of paint coats, then divide by
-            the area one litre covers. Primer uses one coat.
+            the remaining area by the number of paint coats, then divide by the
+            area one litre covers. Primer uses one coat.
           </p>
         </details>
         <div className="estimate-actions">
@@ -300,14 +321,14 @@ export function Products() {
               )
             }
           >
-            Download estimate
+            Download Estimate
           </button>
         </div>
       </article>
     </>
   );
 }
-export function Info({ page }: { page: number }) {
+export function Info({ page }) {
   const t = useWords();
   return (
     <article>

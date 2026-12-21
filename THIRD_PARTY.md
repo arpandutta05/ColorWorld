@@ -6,3 +6,7 @@ Product references link to [Berger Paints India](https://www.bergerpaints.com/),
 
 React, React Router, Zustand, Framer Motion, Tailwind CSS, Papa Parse and Vite use MIT terms. Lucide uses ISC and MIT terms. idb-keyval uses Apache-2.0. DM Sans and DM Serif Display via Fontsource use SIL OFL 1.1. See installed packages for full copyright notices and licence terms. Versions are locked in package-lock.json.
 
+
+## Foreground protection
+
+Brush protection runs locally with @mediapipe/tasks-vision (Apache-2.0) and the [MediaPipe DeepLab v3 model](https://storage.googleapis.com/mediapipe-models/image_segmenter/deeplab_v3/float32/1/deeplab_v3.tflite) stored as public/deeplab.tflite.

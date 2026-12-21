@@ -2,21 +2,10 @@ import { entries, del, set } from "idb-keyval";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { notify, useStore } from "./store";
-import type { Layer } from "./paint";
-export type Project = {
-  id: string;
-  name: string;
-  created: string;
-  modified: string;
-  image: string;
-  result: string;
-  layers: Layer[];
-  settings: number[];
-};
-export function download(href: string, download: string) {
+export function download(href, download) {
   Object.assign(document.createElement("a"), { href, download }).click();
 }
-export function exportPalette(p: Project) {
+export function exportPalette(p) {
   download(
     "data:application/json;charset=utf-8," +
       encodeURIComponent(
@@ -29,7 +18,7 @@ export function exportPalette(p: Project) {
     "palette.json",
   );
 }
-export async function share(result: string) {
+export async function share(result) {
   try {
     const files = [
       new File([await (await fetch(result)).blob()], "design.jpg", {
@@ -48,9 +37,9 @@ export async function share(result: string) {
 }
 export default function Projects() {
   const go = useNavigate(),
-    [items, I] = useState<Project[]>();
+    [items, I] = useState();
   function load() {
-    entries<string, Project>()
+    entries()
       .then((rows) => I(rows.map((r) => r[1])))
       .catch(() => notify("Local storage unavailable"));
   }

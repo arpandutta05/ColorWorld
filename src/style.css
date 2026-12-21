@@ -482,7 +482,9 @@ output {
   max-height: 62vh;
   border-radius: 12px;
 }
+.studio .workspace input[aria-label="Compare"] { width:100%; padding:0; cursor:ew-resize; }
 .viewport canvas {
+  display:block;
   max-width: none;
   cursor: crosshair;
 }
@@ -535,8 +537,12 @@ summary {
     --ad-size: 42px;
     --ad-gap: 10px;
   }
-  main.wrap, footer .wrap {
-    padding-left: max(0px, calc(var(--ad-left) + var(--ad-size) + var(--ad-gap) - 4.5vw));
+  body {
+    padding-bottom: calc(var(--ad-size) + 28px + env(safe-area-inset-bottom));
+  }
+  html { scroll-padding-bottom: calc(var(--ad-size) + 28px + env(safe-area-inset-bottom)); }
+  main.wrap:has(.studio) {
+    width: min(96%, 1800px);
   }
 }
 @media screen and (max-width: 800px) {
@@ -797,3 +803,11 @@ summary {
     overflow: auto;
   }
 }
+
+.guide { margin-inline:auto; max-width:80ch; }
+.guide-topics { margin-block:2rem; }
+.guide-topics details { border-bottom:1px solid var(--line); padding:1rem 0; }
+.guide-topics summary { font-size:1.1rem; cursor:pointer; font-weight:700; }
+.guide-topics p { margin-block:.85rem; }
+.guide-topics a { text-decoration:underline; text-underline-offset:4px; font-weight:700; }
+@media print { .guide-topics details::details-content {content-visibility:visible;} }

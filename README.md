@@ -6,7 +6,7 @@ Open Colour Visualizer and upload a room, take a photo or use the sample. Tap wi
 
 ## Release limits
 
-* No licensed full Berger feed or commercially cleared architectural segmentation model is bundled. The 280 demo colours and palette suggestions are independent digital examples. Check physical samples. Selection is interactive, with no automatic wall recognition, depth reconstruction or object protection.
+* No licensed full Berger feed or commercially cleared architectural segmentation model is bundled. The 280 demo colours and palette suggestions are independent digital examples. Check physical samples. Selection is interactive, with local foreground protection for Brush and Polygon. Check the mask for missed objects.
 
 Search by family, shade name, HEX or code in either catalogue. Tap tolerance controls how far selection can spread across changes in brightness, colour and local contrast. Adjust it and choose Refine last tap to repeat the most recent tap with the new threshold. Outline marks the current surface. Show mask adds a cyan tint. Painted and image exports omit these guides.
 * The sample has a heuristic starting mask. Inspect edges before export. Editing uses browser Canvas on the main thread. Large masks can be slow. Pan mode uses native scrolling. Photos are resized for editing.

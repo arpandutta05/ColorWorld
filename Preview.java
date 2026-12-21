@@ -14,6 +14,9 @@ class Preview {
                 assets.handle(exchange);
                 return;
             }
+            var route = exchange.getRequestURI().getPath();
+            var file = route.matches("/[a-z-]+") ? root.resolve(route.substring(1) + ".html") : null;
+            var page = file != null && Files.isRegularFile(file) ? Files.readAllBytes(file) : index;
             try (exchange) {
                 var method = exchange.getRequestMethod();
                 if (!method.equals("GET") && !method.equals("HEAD")) {
@@ -22,8 +25,8 @@ class Preview {
                     return;
                 }
                 exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
-                exchange.sendResponseHeaders(200, method.equals("HEAD") ? -1 : index.length);
-                if (method.equals("GET")) exchange.getResponseBody().write(index);
+                exchange.sendResponseHeaders(200, method.equals("HEAD") ? -1 : page.length);
+                if (method.equals("GET")) exchange.getResponseBody().write(page);
             }
         });
         server.start();

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { canvas } from "./paint";
-function cameraMessage(error: unknown) {
+function cameraMessage(error) {
   if (!window.isSecureContext)
     return "Open this page over HTTPS or localhost to use the camera.";
   if (!navigator.mediaDevices?.getUserMedia)
@@ -19,14 +19,8 @@ function cameraMessage(error: unknown) {
       return "Try another browser or choose a photo from your device.";
   }
 }
-export default function Camera({
-  close,
-  upload,
-}: {
-  close: (s?: string) => void;
-  upload: (file: File) => void;
-}) {
-  const v = useRef<HTMLVideoElement>(null),
+export default function Camera({ close, upload }) {
+  const v = useRef(null),
     [front, F] = useState(false),
     [photo, P] = useState(""),
     [error, E] = useState(""),
@@ -35,7 +29,7 @@ export default function Camera({
   useEffect(() => {
     if (photo) return;
     let live = true,
-      stream: MediaStream | undefined;
+      stream;
     function stop() {
       stream?.getTracks().forEach((t) => t.stop());
     }
@@ -117,7 +111,7 @@ export default function Camera({
             <button
               disabled={!ready}
               onClick={() => {
-                const a = v.current!;
+                const a = v.current;
                 if (a.videoWidth) {
                   const c = canvas(a.videoWidth, a.videoHeight);
                   c.drawImage(a, 0, 0);

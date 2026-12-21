@@ -1,49 +1,95 @@
-﻿import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { sampleMask } from "./sample";
 import { get, set } from "idb-keyval";
 import { Undo2, Redo2, Maximize, CameraIcon, Upload } from "lucide-react";
-import { canvas, render, layer, type Point, type Layer } from "./paint";
-import { notify, useStore, useWords } from "./store";
-import { download, exportPalette, share, type Project } from "./projects";
+import {
+  polygonOutline,
+  surfaceAt,
+  canvas,
+  render,
+  compare,
+  layer,
+} from "./paint";
+import { demo, notify, useStore, useWords } from "./store";
+import { download, exportPalette, share } from "./projects";
 import Camera from "./Camera";
 import { Catalogue } from "./Catalogue";
 const defaults = [100, 100, 100, 100];
 export default function Editor() {
   const t = useWords(),
     { palette, project } = useStore.getState();
-  const [img, I] = useState<HTMLImageElement>(),
-    [history, H] = useState<Layer[][]>([[]]),
+  const [img, I] = useState(),
+    [history, H] = useState([[]]),
     [step, S] = useState(0),
     [sel, A] = useState([0]),
+    [add, setAdd] = useState(false),
     [mode, M] = useState("Tap"),
     [size, B] = useState(85),
     [settings, G] = useState(defaults),
     [camera, C] = useState(false),
-    [points, P] = useState<Point[]>([]),
+    [points, P] = useState([]),
     [zoom, Z] = useState(1),
     [split, V] = useState(0),
-    [saved, D] = useState<Project>(),
+    [saved, D] = useState(),
     [outline, O] = useState(false),
     [tint, T] = useState(false),
     [tolerance, U] = useState(50),
     [crop, K] = useState(false);
-  const pinch = useRef(0),
-    [report, R] = useState("");
-  const stage = useRef<HTMLDivElement>(null),
-    view = useRef<HTMLCanvasElement>(null),
-    drag = useRef(false);
+  const [protect, setProtect] = useState(true);
+  const [guard, setGuard] = useState();
+  const [accent, setAccent] = useState();
+  const [editing, setEditing] = useState(false);
+  const [applied, setApplied] = useState(false);
   const layers = history[step],
     index = sel[0],
     active = layers[index];
-  function change(next: Layer[]) {
+  const newPolygon =
+    mode === "Polygon" && !add && !editing && (!applied || points.length > 0);
+  const polygonShade =
+    accent ??
+    demo.find(
+      (s) =>
+        s.hex !== active?.shade?.hex &&
+        !layers.some((l) => l.shade?.hex === s.hex),
+    ) ??
+    demo[1];
+  const smartTool = mode === "Brush" || mode === "Polygon";
+  const waiting = smartTool && protect && (!guard || guard === "failed");
+  const blocked = smartTool && protect && !waiting ? guard : undefined;
+  const displayed = newPolygon ? polygonShade : active?.shade;
+  useEffect(() => {
+    if (!img || !smartTool || !protect || guard) return;
+    let cancelled = false;
+    import("./foreground")
+      .then((m) => m.foreground(img))
+      .then((mask) => {
+        if (!cancelled) setGuard(mask);
+      })
+      .catch((error) => {
+        console.error(error);
+        if (!cancelled) setGuard("failed");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [img, smartTool, protect, guard]);
+  const vertex = useRef(-1);
+  const gesture = useRef(null);
+  const pinch = useRef(0),
+    [report, R] = useState("");
+  const stage = useRef(null),
+    view = useRef(null),
+    drag = useRef(false);
+  function change(next, keepDraft = false) {
     const h = [...history.slice(0, step + 1), next].slice(-40);
     H(h);
     S(h.length - 1);
-    P([]);
+    if (!keepDraft) P([]);
   }
-  function edit(patch: Partial<Layer>) {
+  function edit(patch) {
     change(layers.map((l, i) => (i === index ? { ...l, ...patch } : l)));
   }
-  async function load(src: string, p?: Project) {
+  async function load(src, p) {
     try {
       const a = new Image();
       a.src = src;
@@ -59,9 +105,15 @@ export default function Editor() {
       if (src === "/room.png")
         first.strokes.push({ mode: "Sample", points: [[0, 0]], size: 1 });
       I(a);
+      setGuard(src === "/room.png" || p?.sample ? "sample" : undefined);
+      setProtect(true);
+      setEditing(false);
+      setApplied(false);
+      setAccent(undefined);
       O(false);
       T(false);
       M("Tap");
+      setAdd(false);
       H([p?.layers || [first]]);
       S(0);
       A([0]);
@@ -78,30 +130,117 @@ export default function Editor() {
   useEffect(() => {
     if (project) {
       useStore.setState({ project: "" });
-      get<Project>(project).then((p) => load(p?.image || "/room.png", p));
+      get(project).then((p) => load(p?.image || "/room.png", p));
     } else load("/room.png");
   }, []);
-  function upload(f?: File) {
+  function upload(f) {
     if (!f || !/^image\/(jpeg|png|webp)$/.test(f.type) || f.size > 15000000)
       return notify("Choose JPG, PNG or WebP up to 15 MB");
     const url = URL.createObjectURL(f);
     load(url).finally(() => URL.revokeObjectURL(url));
   }
+  function preview(value) {
+    T(false);
+    O(false);
+    V(value);
+    P([]);
+    vertex.current = -1;
+  }
+  const tracing = mode === "Polygon" && points.length > 0 && editing && !add;
+  const protectionMask = useMemo(() => {
+    if (!img || !smartTool || !protect || !guard || guard === "failed") return;
+    const ctx = canvas(img.width, img.height);
+    ctx.drawImage(img, 0, 0);
+    const pixels = ctx.getImageData(0, 0, img.width, img.height);
+    ctx.clearRect(0, 0, img.width, img.height);
+    if (guard === "sample") sampleMask(ctx, pixels.data);
+    else {
+      for (let i = 0; i < guard.length; i++)
+        pixels.data[4 * i + 3] = guard[i] ? 0 : 255;
+      ctx.putImageData(pixels, 0, 0);
+    }
+    return ctx.canvas;
+  }, [img, smartTool, protect, guard]);
   const painted = useMemo(
     () =>
-      img && render(img, layers, settings, outline ? index : -1, split, tint),
-    [img, layers, settings, index, outline, split, tint],
+      img &&
+      render(
+        img,
+        tracing ? layers.filter((_, i) => i !== index) : layers,
+        settings,
+        !tracing && (outline || tint) ? index : -1,
+        0,
+        !tracing && tint,
+      ),
+    [img, layers, settings, index, outline, tint, tracing],
   );
   useEffect(() => {
     const c = view.current?.getContext("2d");
     if (!painted || !c) return;
+    c.clearRect(0, 0, painted.width, painted.height);
     c.drawImage(painted, 0, 0);
+    if (img) compare(c, img, split);
+    if (!points.length) return;
+    const scale = painted.width / c.canvas.getBoundingClientRect().width;
     c.strokeStyle = "#00efce";
     c.lineWidth = ["Brush", "Erase"].includes(mode) ? size : 4;
     c.beginPath();
-    points.forEach(([x, y]) => c.lineTo(x, y));
-    c.stroke();
-  }, [painted, points, mode, size]);
+    const outlinePoints = mode === "Polygon" ? polygonOutline(points) : points;
+    outlinePoints.forEach(([x, y]) => c.lineTo(x, y));
+    if (mode === "Polygon") {
+      if (points.length >= 3) {
+        c.closePath();
+        const fill = (displayed?.hex ?? "#00efce") + "aa";
+        if (protectionMask) {
+          const overlay = canvas(painted.width, painted.height);
+          overlay.drawImage(protectionMask, 0, 0);
+          overlay.globalCompositeOperation = "source-in";
+          overlay.fillStyle = fill;
+          overlay.fillRect(0, 0, painted.width, painted.height);
+          c.save();
+          c.clip();
+          c.drawImage(overlay.canvas, 0, 0);
+          c.restore();
+        } else if (!waiting) {
+          c.fillStyle = fill;
+          c.fill();
+        }
+      }
+      c.lineWidth = 2 * scale;
+      c.stroke();
+      points.forEach(([x, y], i) => {
+        c.beginPath();
+        c.arc(x, y, 6 * scale, 0, Math.PI * 2);
+        c.fillStyle = i === 0 ? "#00efce" : "white";
+        c.fill();
+        c.strokeStyle = "#143444";
+        c.stroke();
+      });
+    } else if (protectionMask) {
+      const overlay = canvas(painted.width, painted.height);
+      overlay.lineCap = "round";
+      overlay.lineJoin = "round";
+      overlay.lineWidth = size;
+      overlay.strokeStyle = "#00efce88";
+      points.forEach(([x, y]) => overlay.lineTo(x, y));
+      overlay.lineTo(points.at(-1)[0] + 0.1, points.at(-1)[1]);
+      overlay.stroke();
+      overlay.globalCompositeOperation = "destination-in";
+      overlay.drawImage(protectionMask, 0, 0);
+      c.drawImage(overlay.canvas, 0, 0);
+    } else c.stroke();
+  }, [
+    painted,
+    points,
+    mode,
+    size,
+    img,
+    split,
+    zoom,
+    displayed,
+    protectionMask,
+    waiting,
+  ]);
   if (!img || !active)
     return (
       <div className="animate-pulse h-80 bg-stone-200">
@@ -109,18 +248,61 @@ export default function Editor() {
       </div>
     );
   const photo = img;
-  function finish(path: Point[]) {
+  function finish(path) {
+    if (waiting)
+      return notify(
+        guard ? "Protection unavailable" : "Detecting objects. Please wait.",
+      );
+    if (mode === "Polygon") {
+      path = polygonOutline(path);
+      let area = 0;
+      for (let i = 0; i < path.length; i++) {
+        const a = path[i],
+          b = path[(i + 1) % path.length];
+        area += a[0] * b[1] - a[1] * b[0];
+      }
+      if (Math.abs(area) < 1)
+        return notify("Place at least three corners around the wall.");
+    }
+    if (mode === "Polygon") {
+      setApplied(true);
+      setEditing(false);
+      setAccent(undefined);
+      O(false);
+      T(false);
+      V(0);
+      if (newPolygon) {
+        const fresh = active.strokes.length > 0;
+        const target = fresh
+          ? layer("Polygon " + (layers.length + 1), polygonShade)
+          : { ...active, shade: polygonShade };
+        target.strokes = [{ mode, size, points: path, blocked }];
+        change(
+          fresh
+            ? [...layers, target]
+            : layers.map((l, i) => (i === index ? target : l)),
+        );
+        A([fresh ? layers.length : index]);
+        notify("Polygon painted. Choose a shade to recolour it.");
+        return;
+      }
+    }
     if (path.length) {
       edit({
         strokes: [
-          ...active.strokes,
-          { mode, size: mode === "Tap" ? tolerance : size, points: path },
+          ...(add || !["Tap", "Polygon"].includes(mode) ? active.strokes : []),
+          {
+            mode,
+            size: mode === "Tap" ? tolerance : size,
+            points: path,
+            blocked,
+          },
         ],
       });
       V(0);
     }
   }
-  function point(e: React.PointerEvent): Point {
+  function point(e) {
     const r = e.currentTarget.getBoundingClientRect();
     return [
       Math.max(
@@ -139,9 +321,10 @@ export default function Editor() {
       ),
     ];
   }
-  function record(): Project {
+  function record() {
     const now = new Date().toISOString();
     return {
+      sample: guard === "sample",
       name: saved?.name || "My room",
       id: saved?.id || crypto.randomUUID(),
       created: saved?.created || now,
@@ -154,7 +337,7 @@ export default function Editor() {
       settings,
     };
   }
-  function jump(n: number) {
+  function jump(n) {
     A([0]);
     S(n);
     P([]);
@@ -231,8 +414,12 @@ export default function Editor() {
                   className={i === index ? "on" : ""}
                   onClick={() => {
                     A([i]);
+                    setApplied(true);
+                    setEditing(false);
+                    setAccent(undefined);
                     P([]);
-                    O(true);
+                    V(0);
+                    setAdd(false);
                   }}
                 >
                   <i style={{ background: l.shade?.hex }} />
@@ -247,11 +434,14 @@ export default function Editor() {
                 change([
                   ...layers,
                   layer(
-                    "Surface " + (layers.length + 1),
+                    "Wall " + (layers.length + 1),
                     palette[layers.length % palette.length],
                   ),
                 ]);
                 A([layers.length]);
+                preview(0);
+                setAdd(false);
+                M("Tap");
               }}
             >
               + Surface
@@ -285,25 +475,69 @@ export default function Editor() {
           </button>
           <h3>Wall selection</h3>
           <div className="row">
-            {["Tap", "Polygon", "Freehand", "Brush", "Erase", "Pan"].map(
-              (x) => (
-                <button
-                  key={x}
-                  className={mode === x ? "on" : ""}
-                  onClick={() => {
-                    P([]);
-                    M(x);
-                  }}
-                >
-                  {x}
-                </button>
-              ),
-            )}
+            {[
+              "Tap",
+              "Polygon",
+              "Freehand",
+              "Brush",
+              "Erase",
+              "Pick wall",
+              "Pan",
+            ].map((x) => (
+              <button
+                key={x}
+                className={mode === x ? "on" : ""}
+                onClick={() => {
+                  P([]);
+                  M(x);
+                  V(0);
+                  setEditing(false);
+                  setApplied(false);
+                  setAccent(undefined);
+                  if (x === "Polygon") {
+                    setAdd(false);
+                    T(false);
+                    O(false);
+                  }
+                }}
+              >
+                {x}
+              </button>
+            ))}
           </div>
-          {mode === "Polygon" && (
-            <button disabled={points.length < 3} onClick={() => finish(points)}>
-              Close polygon
-            </button>
+          {["Tap", "Polygon"].includes(mode) && (
+            <label>
+              <input
+                type="checkbox"
+                checked={add}
+                onChange={(e) => {
+                  setAdd(e.target.checked);
+                  P([]);
+                }}
+              />{" "}
+              Add to selection
+            </label>
+          )}
+          {smartTool && (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={protect}
+                  onChange={(e) => setProtect(e.target.checked)}
+                />{" "}
+                Protect foreground
+              </label>
+              {protect && (
+                <small role="status">
+                  {guard === "failed"
+                    ? "Detection unavailable. Turn off protection for manual painting."
+                    : guard
+                      ? "Protection ready"
+                      : "Detecting objects..."}
+                </small>
+              )}
+            </>
           )}
           {["Brush", "Erase"].includes(mode) && (
             <label>
@@ -347,7 +581,7 @@ export default function Editor() {
                 Refine last tap
               </button>
             )}
-            {(["grow", "soft"] as const).map((k) => (
+            {["grow", "soft"].map((k) => (
               <label key={k}>
                 {k === "grow" ? "Shrink / expand" : "Softness"} {active[k]} px
                 <input
@@ -381,8 +615,9 @@ export default function Editor() {
         >
           <div className="selection-bar">
             <strong>
-              <i style={{ background: active.shade?.hex }} /> {active.name} ·{" "}
-              {active.shade?.shadeName || "No paint"}
+              <i style={{ background: displayed?.hex }} />{" "}
+              {newPolygon ? "New polygon" : active.name} ·{" "}
+              {displayed?.shadeName || "No paint"}
             </strong>
             <button
               aria-pressed={outline}
@@ -398,31 +633,76 @@ export default function Editor() {
               aria-pressed={tint}
               onClick={() => {
                 T(!tint);
-                O(true);
+                O(false);
                 V(0);
               }}
             >
-              Show mask
+              {tint ? "Hide mask" : "Show mask"}
             </button>
           </div>
           <p>
-            {mode === "Tap"
-              ? active.strokes[0]?.mode === "Sample"
-                ? "Wall selected. Choose a shade to preview it."
-                : "Tap inside a wall, then choose a shade. Use Show mask to check the edges."
-              : mode === "Polygon"
-                ? "Tap corners, then close the polygon."
-                : mode === "Pan"
-                  ? "Scroll or swipe to pan."
-                  : "Drag on the image to edit the selected surface."}
+            {mode === "Pick wall"
+              ? "Tap a selected area to edit that wall."
+              : mode === "Tap"
+                ? active.strokes[0]?.mode === "Sample"
+                  ? "Sample selected. Tap to replace it or use Polygon to trace the wall."
+                  : "Tap inside the wall to select it. Use Polygon for precise edges."
+                : mode === "Polygon"
+                  ? "Tap around the wall in order. Drag to adjust. Tap the green first point or Close polygon to apply."
+                  : mode === "Pan"
+                    ? "Scroll or swipe to pan."
+                    : "Drag on the image to edit the selected surface."}
           </p>
+          {mode === "Polygon" && (
+            <div className="row">
+              <button
+                disabled={points.length < 3 || waiting}
+                onClick={() => finish(points)}
+              >
+                Close polygon
+              </button>
+              <button
+                disabled={!points.length}
+                onClick={() => P(points.slice(0, -1))}
+              >
+                Undo point
+              </button>
+              <button
+                disabled={!points.length}
+                onClick={() => {
+                  setEditing(false);
+                  setApplied(false);
+                  P([]);
+                }}
+              >
+                Start over
+              </button>
+              {!points.length &&
+                !add &&
+                active.strokes.length === 1 &&
+                active.strokes[0].mode === "Polygon" && (
+                  <button
+                    onClick={() => {
+                      setEditing(true);
+                      P(active.strokes[0].points);
+                    }}
+                  >
+                    Edit corners
+                  </button>
+                )}
+            </div>
+          )}
           <div
             className="viewport"
             onTouchStart={(e) => {
               if (e.touches.length === 2) {
                 drag.current = false;
-                P([]);
+                if (mode === "Polygon") {
+                  if (gesture.current) P(gesture.current.before);
+                  gesture.current = null;
+                } else P([]);
                 const [a, b] = Array.from(e.touches);
+                vertex.current = -1;
                 pinch.current =
                   Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) /
                   zoom;
@@ -460,23 +740,85 @@ export default function Editor() {
               }}
               onPointerDown={(e) => {
                 if (mode === "Pan" || !e.isPrimary) return;
+                if (
+                  mode === "Brush" &&
+                  protect &&
+                  (!guard || guard === "failed")
+                )
+                  return notify(
+                    guard
+                      ? "Protection unavailable"
+                      : "Detecting objects. Please wait.",
+                  );
                 e.currentTarget.setPointerCapture(e.pointerId);
                 const pt = point(e);
-                if (mode === "Tap") finish([pt]);
-                else if (mode === "Polygon") P([...points, pt]);
-                else {
+                if (mode === "Pick wall") {
+                  const hit = surfaceAt(photo, layers, pt);
+                  if (hit < 0)
+                    return notify("No wall selected here. Use Tap or Polygon.");
+                  A([hit]);
+                  setEditing(true);
+                  setApplied(true);
+                  setAdd(false);
+                  V(0);
+                  O(!tint);
+                  const strokes = layers[hit].strokes;
+                  if (strokes.length === 1 && strokes[0].mode === "Polygon") {
+                    M("Polygon");
+                    P(strokes[0].points);
+                  }
+                } else if (mode === "Tap") finish([pt]);
+                else if (mode === "Polygon") {
+                  V(0);
+                  const radius =
+                    ((e.pointerType === "touch" ? 14 : 8) * photo.width) /
+                    e.currentTarget.getBoundingClientRect().width;
+                  vertex.current = points.findIndex(
+                    ([x, y]) => Math.hypot(x - pt[0], y - pt[1]) <= radius,
+                  );
+                  gesture.current = {
+                    before: points,
+                    x: e.clientX,
+                    y: e.clientY,
+                    close: vertex.current === 0 && points.length >= 3,
+                  };
+                  if (vertex.current < 0) {
+                    vertex.current = points.length;
+                    P([...points, pt]);
+                  }
+                } else {
                   drag.current = true;
                   P([pt]);
                 }
               }}
               onPointerMove={(e) => {
-                if (drag.current) P([...points, point(e)]);
+                if (vertex.current >= 0 && e.isPrimary) {
+                  const g = gesture.current;
+                  if (g?.close) {
+                    if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 4)
+                      return;
+                    g.close = false;
+                  }
+                  const pt = point(e),
+                    v = vertex.current;
+                  P((prev) => prev.map((p, i) => (i === v ? pt : p)));
+                } else if (drag.current) P([...points, point(e)]);
               }}
-              onPointerCancel={() => {
+              onPointerCancel={(e) => {
+                if (!e.isPrimary) return;
+                vertex.current = -1;
                 drag.current = false;
-                P([]);
+                if (mode === "Polygon") {
+                  if (gesture.current) P(gesture.current.before);
+                  gesture.current = null;
+                } else P([]);
               }}
               onPointerUp={(e) => {
+                if (!e.isPrimary) return;
+                const g = gesture.current;
+                gesture.current = null;
+                if (g?.close && mode === "Polygon") finish(g.before);
+                vertex.current = -1;
                 if (drag.current) {
                   drag.current = false;
                   finish([...points, point(e)]);
@@ -488,7 +830,7 @@ export default function Editor() {
             type="range"
             aria-label="Compare"
             value={split * 100}
-            onChange={(e) => V(+e.target.value / 100)}
+            onChange={(e) => preview(+e.target.value / 100)}
           />
           <div className="row">
             <button
@@ -508,13 +850,11 @@ export default function Editor() {
             <button onClick={() => Z(zoom >= 3 ? 1 : zoom + 0.5)}>
               {zoom}×
             </button>
-            <button onClick={() => V(1)}>Original</button>
-            <button onClick={() => V(0.5)}>Split</button>
+            <button onClick={() => preview(1)}>Original</button>
+            <button onClick={() => preview(0.5)}>Split</button>
             <button
               onClick={() => {
-                V(0);
-                T(false);
-                O(false);
+                preview(0);
               }}
             >
               Painted
@@ -533,6 +873,10 @@ export default function Editor() {
             </button>
             <button
               onClick={() => {
+                preview(0);
+                M("Tap");
+                setAdd(false);
+                Z(1);
                 change([layer("Wall 1", palette[0])]);
                 A([0]);
                 G(defaults);
@@ -611,12 +955,18 @@ export default function Editor() {
             <button
               onClick={() =>
                 download(
-                  render(img, layers, settings, -1, 0.5).toDataURL(),
+                  render(
+                    img,
+                    layers,
+                    settings,
+                    -1,
+                    split > 0 && split < 1 ? split : 0.5,
+                  ).toDataURL(),
                   "split.png",
                 )
               }
             >
-              Before / after
+              Download before / after
             </button>
             <button onClick={() => exportPalette(record())}>Palette</button>
             <button onClick={() => share(record().result)}>Share</button>
@@ -625,8 +975,8 @@ export default function Editor() {
         </div>
         <article>
           <h3>
-            {active.shade?.shadeName || "Choose a shade"}{" "}
-            {active.shade?.shadeCode}
+            {newPolygon ? "Polygon paint - " : ""}
+            {displayed?.shadeName || "Choose a shade"} {displayed?.shadeCode}
           </h3>
           {palette.length > 1 && (
             <button
@@ -643,12 +993,18 @@ export default function Editor() {
             </button>
           )}
           <Catalogue
-            selected={active.shade}
+            selected={displayed}
             choose={(shade) => {
+              if (newPolygon) {
+                setAccent(shade);
+                V(0);
+                return;
+              }
               V(0);
               T(false);
               change(
                 layers.map((l, i) => (sel.includes(i) ? { ...l, shade } : l)),
+                mode === "Polygon",
               );
             }}
           />

@@ -6,38 +6,29 @@ import {
   matches,
   light,
   rgb,
-  type Shade,
   useStore,
   useWords,
   notify,
 } from "./store";
 export function useApply() {
   const go = useNavigate();
-  return (palette: Shade[]) => {
+  return (palette) => {
     useStore.setState({ palette });
     go("/visualizer");
   };
 }
-export function Catalogue({
-  choose,
-  selected,
-  featured = false,
-}: {
-  choose?: (s: Shade) => void;
-  selected?: Shade;
-  featured?: boolean;
-}) {
+export function Catalogue({ choose, selected, featured = false }) {
   const t = useWords(),
     apply = useApply(),
     [q, Q] = useState(""),
     [family, F] = useState(""),
     [filter, B] = useState(""),
     [page, P] = useState(0),
-    [fav, A] = useState<string[]>(JSON.parse(localStorage.fav || "[]")),
-    [compare, C] = useState<Shade[]>([]),
-    [detail, D] = useState<Shade>();
-  const key = (s: Shade) => s.shadeCode || s.shadeName;
-  const recent: string[] = JSON.parse(localStorage.recent || "[]");
+    [fav, A] = useState(JSON.parse(localStorage.fav || "[]")),
+    [compare, C] = useState([]),
+    [detail, D] = useState();
+  const key = (s) => s.shadeCode || s.shadeName;
+  const recent = JSON.parse(localStorage.recent || "[]");
   const list = shades.filter(
     (s) =>
       matches(s, q) &&
