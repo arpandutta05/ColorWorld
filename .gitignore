@@ -4,3 +4,6 @@ dist
 .env*
 !.env.example
 test-results
+
+/public/room-preview.webp
+/public/ad-small.webp

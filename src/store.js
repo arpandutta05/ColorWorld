@@ -215,7 +215,7 @@ export function matches(s, query) {
 export const useStore = create(() => ({
   palette: [demo[0]],
   project: "",
-  lang: Number(globalThis.localStorage?.lang || 0),
+  lang: import.meta.env.SSR ? 0 : Number(globalThis.localStorage?.lang || 0),
   toast: "",
 }));
 let timer;

@@ -24,11 +24,15 @@ export function Catalogue({ choose, selected, featured = false }) {
     [family, F] = useState(""),
     [filter, B] = useState(""),
     [page, P] = useState(0),
-    [fav, A] = useState(JSON.parse(localStorage.fav || "[]")),
+    [fav, A] = useState(
+      JSON.parse(import.meta.env.SSR ? "[]" : localStorage.fav || "[]"),
+    ),
     [compare, C] = useState([]),
     [detail, D] = useState();
   const key = (s) => s.shadeCode || s.shadeName;
-  const recent = JSON.parse(localStorage.recent || "[]");
+  const recent = JSON.parse(
+    import.meta.env.SSR ? "[]" : localStorage.recent || "[]",
+  );
   const list = shades.filter(
     (s) =>
       matches(s, q) &&

@@ -1,0 +1,1 @@
+export const roomImage="/room-preview.webp";

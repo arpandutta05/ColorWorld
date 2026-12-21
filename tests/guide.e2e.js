@@ -62,3 +62,28 @@ for (const [lang, heading, script] of [
     await expect(page.getByLabel("Paint coats")).toBeVisible();
   });
 }
+
+test("production first paint includes styled homepage before scripts run", async ({
+  browser,
+  baseURL,
+}) => {
+  test.skip(process.env.JAVA_PREVIEW !== "1", "Checks the production HTML");
+  const page = await browser.newPage({ javaScriptEnabled: false, baseURL });
+  try {
+    await page.goto("/");
+    await expect(page.locator(".hero")).toHaveCSS("display", "grid");
+    await expect(page.locator("header .brand")).toBeVisible();
+    await expect(page.locator(".scene img").first()).toHaveJSProperty(
+      "complete",
+      true,
+    );
+    await expect(page.locator(".scene img").first()).toHaveJSProperty(
+      "naturalWidth",
+      1536,
+    );
+    await page.goto("/paint-calculator");
+    await expect(page.getByLabel("Paint coats")).toHaveValue("2");
+  } finally {
+    await page.close();
+  }
+});

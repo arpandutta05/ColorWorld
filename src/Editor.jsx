@@ -1,3 +1,4 @@
+import { roomImage } from "./images";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sampleMask } from "./sample";
 import { get, set } from "idb-keyval";
@@ -95,7 +96,7 @@ export default function Editor() {
       const a = new Image();
       a.src = src;
       await a.decode();
-      if (!p && src != "/room.png") {
+      if (!p && src != roomImage) {
         const k = Math.min(1, 1440 / Math.max(a.width, a.height)),
           c = canvas(Math.max(1, a.width * k), Math.max(1, a.height * k));
         c.drawImage(a, 0, 0, c.canvas.width, c.canvas.height);
@@ -103,10 +104,10 @@ export default function Editor() {
         await a.decode();
       }
       const first = layer("Wall 1", palette[0]);
-      if (src === "/room.png")
+      if (src === roomImage)
         first.strokes.push({ mode: "Sample", points: [[0, 0]], size: 1 });
       I(a);
-      setGuard(src === "/room.png" || p?.sample ? "sample" : undefined);
+      setGuard(src === roomImage || p?.sample ? "sample" : undefined);
       setProtect(true);
       setEditing(false);
       setApplied(false);
@@ -131,8 +132,8 @@ export default function Editor() {
   useEffect(() => {
     if (project) {
       useStore.setState({ project: "" });
-      get(project).then((p) => load(p?.image || "/room.png", p));
-    } else load("/room.png");
+      get(project).then((p) => load(p?.image || roomImage, p));
+    } else load(roomImage);
   }, []);
   function upload(f) {
     if (!f || !/^image\/(jpeg|png|webp)$/.test(f.type) || f.size > 15000000)
@@ -151,17 +152,27 @@ export default function Editor() {
   const protectionMask = useMemo(() => {
     if (!img || !smartTool || !protect || !guard || guard === "failed") return;
     const ctx = canvas(img.width, img.height);
-    ctx.drawImage(img, 0, 0);
-    const pixels = ctx.getImageData(0, 0, img.width, img.height);
-    ctx.clearRect(0, 0, img.width, img.height);
-    if (guard === "sample") sampleMask(ctx, pixels.data);
-    else {
+    if (guard === "sample") {
+      ctx.drawImage(img, 0, 0);
+      const pixels = ctx.getImageData(0, 0, img.width, img.height);
+      ctx.clearRect(0, 0, img.width, img.height);
+      sampleMask(ctx, pixels.data);
+    } else {
+      const pixels = ctx.createImageData(img.width, img.height);
       for (let i = 0; i < guard.length; i++)
         pixels.data[4 * i + 3] = guard[i] ? 0 : 255;
       ctx.putImageData(pixels, 0, 0);
     }
     return ctx.canvas;
   }, [img, smartTool, protect, guard]);
+  // Reuse the full-resolution drawing surface across pointer moves.
+  const scratch = useMemo(
+    () =>
+      protectionMask
+        ? canvas(protectionMask.width, protectionMask.height)
+        : null,
+    [protectionMask],
+  );
   const painted = useMemo(
     () =>
       img &&
@@ -193,7 +204,10 @@ export default function Editor() {
         c.closePath();
         const fill = (displayed?.hex ?? "#00efce") + "aa";
         if (protectionMask) {
-          const overlay = canvas(painted.width, painted.height);
+          const overlay = scratch;
+          overlay.globalCompositeOperation = "source-over";
+          overlay.clearRect(0, 0, painted.width, painted.height);
+          overlay.beginPath();
           overlay.drawImage(protectionMask, 0, 0);
           overlay.globalCompositeOperation = "source-in";
           overlay.fillStyle = fill;
@@ -219,7 +233,10 @@ export default function Editor() {
           c.stroke();
         });
     } else if (protectionMask) {
-      const overlay = canvas(painted.width, painted.height);
+      const overlay = scratch;
+      overlay.globalCompositeOperation = "source-over";
+      overlay.clearRect(0, 0, painted.width, painted.height);
+      overlay.beginPath();
       overlay.lineCap = "round";
       overlay.lineJoin = "round";
       overlay.lineWidth = size;
@@ -241,6 +258,7 @@ export default function Editor() {
     zoom,
     displayed,
     protectionMask,
+    scratch,
     waiting,
   ]);
   if (!img || !active)
@@ -392,7 +410,7 @@ export default function Editor() {
           <CameraIcon />
           {t[18]}
         </button>
-        <button onClick={() => load("/room.png")}>Try sample room</button>
+        <button onClick={() => load(roomImage)}>Try sample room</button>
         <button
           onClick={async () => {
             const p = record(),

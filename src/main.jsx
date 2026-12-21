@@ -6,7 +6,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import PortfolioLink from "./PortfolioLink.jsx";
 import { BrowserRouter, Link, useLocation } from "react-router-dom";
-import { motion } from "framer-motion";
+import { roomImage } from "./images";
 import {
   ArrowRight,
   PaintRoller,
@@ -25,7 +25,17 @@ import { Combos, Contact, Products, Calculator, Info } from "./pages";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/dm-serif-display/latin-400.css";
 import "./style.css";
-const Editor = lazy(() => import("./Editor"));
+const Editor = import.meta.env.SSR
+  ? EditorLoading
+  : lazy(() => import("./Editor"));
+function EditorLoading() {
+  return (
+    <div className="editor-loading">
+      <img src={roomImage} alt="" />
+      <span>Preparing workspace...</span>
+    </div>
+  );
+}
 function Home() {
   const t = useWords(),
     [pos, U] = useState(40),
@@ -63,11 +73,11 @@ function Home() {
           </div>
         </div>
         <div className="scene">
-          <img alt="Olive living room" src="/room.png" />
+          <img fetchPriority="high" alt="Olive living room" src={roomImage} />
           <img
             className="before"
             style={{ clipPath: "inset(0 " + (100 - pos) + "% 0 0)" }}
-            src="/room.png"
+            src={roomImage}
             alt=""
           />
           <b>Before</b>
@@ -138,7 +148,7 @@ const guides = [
     ],
   },
 ];
-function App() {
+export function App() {
   const loc = useLocation(),
     page = Math.max(0, paths.indexOf(loc.pathname.slice(1))),
     t = useWords(),
@@ -154,7 +164,7 @@ function App() {
     ],
     title = titles[page],
     [menu, M] = useState(false),
-    [dark, D] = useState(localStorage.dark === "true");
+    [dark, D] = useState(!import.meta.env.SSR && localStorage.dark === "true");
   useEffect(() => {
     updateSearch(loc.pathname.slice(1));
     document.documentElement.lang = ["en", "bn", "hi"][lang];
@@ -215,19 +225,15 @@ function App() {
             </button>
           </div>
           {menu && (
-            <motion.aside
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              onClick={() => M(false)}
-            >
+            <aside onClick={() => M(false)}>
               {link(guideIndex)}
               {[0, 1, 2, 3, calculatorIndex, 4, 5, 6, 7].map(link)}
-            </motion.aside>
+            </aside>
           )}
         </div>
       </header>
       <main className="wrap">
-        <Suspense fallback={<div className="animate-pulse">Loading…</div>}>
+        <Suspense fallback={<EditorLoading />}>
           {page !== 0 && <h1>{title}</h1>}
           {page === calculatorIndex ? (
             <Calculator />
@@ -321,9 +327,11 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")).render(
-  <BrowserRouter>
-    <App />
-  </BrowserRouter>,
-);
-if (import.meta.env.PROD) navigator.serviceWorker?.register("/sw.js");
+if (!import.meta.env.SSR) {
+  createRoot(document.getElementById("root")).render(
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>,
+  );
+  if (import.meta.env.PROD) navigator.serviceWorker?.register("/sw.js");
+}

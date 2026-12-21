@@ -6,11 +6,11 @@
     "test": "vitest run",
     "dev": "vite",
     "preview:java": "java Preview.java",
-    "build": "npm run check:source && vite build && node build-pages.mjs",
+    "build": "npm run check:source && node optimize-images.mjs && vite build && vite build --ssr src/prerender.jsx --outDir node_modules/.colourworld-ssr --emptyOutDir && node build-pages.mjs",
     "lint": "npm run check:source && eslint src tests *.js *.mjs",
     "e2e": "playwright test",
     "check:source": "node check-source.mjs",
-    "predev": "npm run check:source",
+    "predev": "npm run check:source && node optimize-images.mjs",
     "pretest": "npm run check:source",
     "pree2e": "npm run check:source"
   },
@@ -25,7 +25,6 @@
     "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "eslint": "^9.39.5",
-    "framer-motion": "^15.0.3",
     "idb-keyval": "^6.3.0",
     "lucide-react": "^1.94.0",
     "papaparse": "^5.7.2",
@@ -40,6 +39,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "globals": "^16.5.0"
+    "globals": "^16.5.0",
+    "sharp": "^0.34.5"
   }
 }
