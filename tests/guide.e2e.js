@@ -87,3 +87,17 @@ test("production first paint includes styled homepage before scripts run", async
     await page.close();
   }
 });
+
+test("paint intro reveals the page and respects reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const intro = page.locator("#paint-intro");
+  await expect(intro).toHaveCSS("pointer-events", "none");
+  await expect(intro).toHaveCount(0, { timeout: 3000 });
+  await expect(page.locator(".scene")).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(intro).toHaveCount(0);
+});

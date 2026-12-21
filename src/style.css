@@ -9,8 +9,19 @@
   --accent: #b94829;
 }
 body {
+  cursor: default;
+  caret-color: transparent;
   background: var(--bg);
   color: var(--ink);
+}
+:where(input, textarea, [contenteditable="true"], [contenteditable=""]) {
+  caret-color: auto;
+}
+:where(input:not([type]), input:is([type="text"], [type="search"], [type="number"], [type="tel"], [type="email"], [type="url"], [type="password"]), textarea, [contenteditable="true"], [contenteditable=""]) {
+  cursor: text;
+}
+:where(a[href], select, input[type="checkbox"], input[type="radio"], label[for]) {
+  cursor: pointer;
 }
 body.dark {
   --bg: #172521;
